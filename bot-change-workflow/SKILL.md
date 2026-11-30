@@ -78,7 +78,10 @@ after Codex's and is shared with their own sessions, and every file you read and
 watch in your own conversation is spent from it. Reading the code to plan, implementing, running the
 checks and fixing review findings are a worker's job: start one in that same worktree, selected by
 what `worktree create` returned (`orca agent launch --worktree id:<returned id> --agent ... --effort
-...`), for anything beyond a few lines. The worker is Antigravity (`--agent antigravity`), whose
+...`, or `orca orchestration worker-start --worktree id:<returned id> ...`), for anything beyond a
+few lines. Never `worker-start --worktree new-child`: it makes a workspace of its own under a
+generated name, on a branch named after the owner (`fonchaves/<name>`), which hides that the work is
+a bot's and stays behind after the change. The worker is Antigravity (`--agent antigravity`), whose
 quota is about twenty times Claude's: for every kind of task, security, migrations and hard
 debugging included (with `--effort high` for those). A Claude worker (`--agent claude --model
 sonnet`, or `opus` with high effort) only after an Antigravity attempt at that task fell short, and
@@ -189,8 +192,11 @@ A yes covers only the pull request it answers.
 
 After a successful deploy (or the merge, when nothing deploys), report it in one line, with the
 follow-up issues you opened, if any, and ask which to queue. Remove your
-`bot:*` label from the issue the merge closed, and remove the change's worktree (`orca worktree
-rm`); the branch is already gone from GitHub.
+`bot:*` label from the issue the merge closed, remove the change's worktree (`orca worktree rm`),
+and delete its branch, which is yours: merge with `gh pr merge --delete-branch` (or `git push origin
+--delete <branch>` when the merge kept it), then `git fetch --prune` and `git branch -D <branch>` in
+the server's checkout. Not every repository deletes merged branches on its own, and the stale ones
+pile up on GitHub and on the server.
 
 ## Never
 
