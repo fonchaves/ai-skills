@@ -58,8 +58,8 @@ posts it on the issue and puts the owner's mention in front of it itself; anythi
 more to read on the phone.
 
 If part of the issue needs deep reasoning (hard debugging, security, migrations, architecture),
-give that part to an Antigravity worker with `--effort high`, and to a Claude worker (`--model opus
---effort high`) only after Antigravity fell short on it. If the whole issue needs the owner's
+give that part to an Antigravity worker on `--model gemini-4-neon --effort high`, and to a Claude
+worker (`--model opus --effort high`) only after that fell short on it. If the whole issue needs the owner's
 decisions, don't start it: tell the owner in your Home Chat (section 6) why, label it `bot:blocked`,
 and go on there once they answer.
 
@@ -82,10 +82,12 @@ what `worktree create` returned (`orca agent launch --worktree id:<returned id> 
 few lines. Never `worker-start --worktree new-child`: it makes a workspace of its own under a
 generated name, on a branch named after the owner (`fonchaves/<name>`), which hides that the work is
 a bot's and stays behind after the change. The worker is Antigravity (`--agent antigravity`), whose
-quota is about twenty times Claude's: for every kind of task, security, migrations and hard
-debugging included (with `--effort high` for those). A Claude worker (`--agent claude --model
-sonnet`, or `opus` with high effort) only after an Antigravity attempt at that task fell short, and
-you say so in your report. Never Codex, whose quota is kept for review. Review the worker's result
+quota is about twenty times Claude's, always with a model, since `--effort` does nothing without
+one: `--model gemini-3.8-flash` by default, and `--model gemini-4-neon --effort high` for what
+AGENTS.md or Pilho would call critical (authentication, security, migrations and data, credits,
+prompts and evals) or a task Flash fell short on. A Claude worker (`--agent claude --model sonnet`,
+or `opus` with high effort) only after a `gemini-4-neon` worker fell short on that task, and you say
+so in your report. Never Codex, whose quota is kept for review. Review the worker's result
 (its diff and the checks' outcome, not the whole code again) before anything is pushed.
 A report a worker writes to a file stays in its agent's own folders on the server, outside the
 repository, and is lost with the session: carry what later steps need into the issue, a follow-up
