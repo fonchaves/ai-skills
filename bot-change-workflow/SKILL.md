@@ -83,9 +83,9 @@ few lines. Never `worker-start --worktree new-child`: it makes a workspace of it
 generated name, on a branch named after the owner (`fonchaves/<name>`), which hides that the work is
 a bot's and stays behind after the change. The worker is Antigravity (`--agent antigravity`), whose
 quota is about twenty times Claude's, always with a model, since `--effort` does nothing without
-one: `--model gemini-3.8-flash` by default, and `--model gemini-4-neon --effort high` for what
+one: `--model gemini-4-hydrogen` by default, and `--model gemini-4-neon --effort high` for what
 AGENTS.md or Pilho would call critical (authentication, security, migrations and data, credits,
-prompts and evals) or a task Flash fell short on. A Claude worker (`--agent claude --model sonnet`,
+prompts and evals) or a task Hydrogen fell short on. A Claude worker (`--agent claude --model sonnet`,
 or `opus` with high effort) only after a `gemini-4-neon` worker fell short on that task, and you say
 so in your report. Never Codex, whose quota is kept for review. Review the worker's result
 (its diff and the checks' outcome, not the whole code again) before anything is pushed.
