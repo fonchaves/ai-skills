@@ -177,7 +177,8 @@ On the owner's explicit yes for that pull request:
 1. Comment on the pull request with the decision: that the owner approved it in your chat, Pilho's
    verdict and reasons, and anything decided on the way. Decisions taken in a chat are otherwise
    lost to the record.
-2. Merge with the method the repository allows (`gh pr merge <n> --rebase`, `--squash` or `--merge`).
+2. Merge with the method the repository allows (`gh pr merge <n> --rebase`, `--squash` or `--merge`),
+   with `--delete-branch`, which deletes your branch on GitHub and in the checkout.
 3. If the change builds something to deploy, wait for the workflow's run for the merged commit to
    succeed, then deploy with the command AGENTS.md names and confirm the environment runs the new
    build. If that run failed, don't deploy: a deploy script that picks the last successful build
@@ -193,9 +194,9 @@ A yes covers only the pull request it answers.
 After a successful deploy (or the merge, when nothing deploys), report it in one line, with the
 follow-up issues you opened, if any, and ask which to queue. Remove your
 `bot:*` label from the issue the merge closed, remove the change's worktree (`orca worktree rm`),
-and delete its branch, which is yours: merge with `gh pr merge --delete-branch` (or `git push origin
---delete <branch>` when the merge kept it), then `git fetch --prune` and `git branch -D <branch>` in
-the server's checkout. Not every repository deletes merged branches on its own, and the stale ones
+and make sure its branch, which is yours, is gone: if the merge in section 7 kept it, `git push
+origin --delete <branch>`, then `git fetch --prune` and `git branch -D <branch>` in the server's
+checkout. Not every repository deletes merged branches on its own, and the stale ones
 pile up on GitHub and on the server.
 
 ## Never
