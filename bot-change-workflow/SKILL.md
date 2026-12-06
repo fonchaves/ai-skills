@@ -131,13 +131,14 @@ unless the finding touches a critical path) for each review round in the existin
 than reusing a long implementation session: reusing one session across rounds bloats worker context
 to 400k–500k tokens.
 
-Don't poll and never run `sleep` loops. On repositories watched by `bot-pr-gate.py` (`orca-pr-gate.timer`:
-`cvone`, `cvone-website`, `mindflok`, `devbox`), the timer monitors CI, Codex reviews (re-pinging
-`@codex review` once after 30 minutes), and clean auto-rebases on `origin/main` with zero LLM tokens,
-and mails you once when CI fails, Codex leaves findings, or the pull request is clean and ready.
-Only on repositories not covered by `bot-pr-gate.py` should you schedule a one-shot wait with
-`orca automations watch-pr <owner/repo#n> --bot <your name> --for 30m` (and check Codex's summary
-comment for the head commit on a deadline wake).
+Don't poll and never run `sleep` loops. On repositories watched by `bot-pr-gate.py` (the Orca-native
+`PR gate` automation, running every 5 minutes: `cvone`, `cvone-website`, `mindflok`, `devbox`), the
+precheck monitors CI, Codex reviews (re-pinging `@codex review` once after 30 minutes), and clean
+auto-rebases on `origin/main` with zero LLM tokens, and mails you once when CI fails, Codex leaves
+findings, or the pull request is clean and ready. Only on repositories not covered by
+`bot-pr-gate.py` should you schedule a one-shot wait with `orca automations watch-pr <owner/repo#n>
+--bot <your name> --for 30m` (and check Codex's summary comment for the head commit on a deadline
+wake).
 
 ## 6. Pilho Reviewer's gate
 
