@@ -126,21 +126,26 @@ yet".
 A worker that fixes a round's findings doesn't know these rules unless its task says them. Put them
 in every such task: the round number, which findings it fixes and which it leaves for a follow-up
 issue (you open those), and that it answers and resolves every thread. Without them a worker fixes
-every finding, round after round.
+every finding, round after round. Launch a **fresh** Antigravity worker (`gemini-4-hydrogen`,
+unless the finding touches a critical path) for each review round in the existing worktree rather
+than reusing a long implementation session: reusing one session across rounds bloats worker context
+to 400k–500k tokens.
 
-Don't poll. Schedule a wake on the pull request's CI result and next review with `orca automations
-create --once`, with a deadline of about 30 minutes. A review with findings wakes you; a clean one
-arrives as a plain comment from Codex ("Didn't find any major issues") that does not. So when the
-deadline wakes you, first read the review state in Codex's summary comment for the head commit and
-go on if it is done and clean. Only if that commit has no review, ask once more with `@codex review`;
-if that also goes unanswered, tell the owner in the chat instead of waiting.
+Don't poll and never run `sleep` loops. On repositories watched by `bot-pr-gate.py` (`orca-pr-gate.timer`:
+`cvone`, `cvone-website`, `mindflok`, `devbox`), the timer monitors CI, Codex reviews (re-pinging
+`@codex review` once after 30 minutes), and clean auto-rebases on `origin/main` with zero LLM tokens,
+and mails you once when CI fails, Codex leaves findings, or the pull request is clean and ready.
+Only on repositories not covered by `bot-pr-gate.py` should you schedule a one-shot wait with
+`orca automations watch-pr <owner/repo#n> --bot <your name> --for 30m` (and check Codex's summary
+comment for the head commit on a deadline wake).
 
 ## 6. Pilho Reviewer's gate
 
 When the checks pass (or the change touches only files the workflows ignore, such as docs and
-markdown) and Codex has no unresolved finding, ask Pilho Reviewer to clear the pull request:
-`orca orchestration send --to bot:"Pilho Reviewer" --type question`, naming the repository and the
-pull request.
+markdown) and Codex has no unresolved finding, ask Pilho Reviewer to clear the pull request in a
+**fresh chat** so Pilho does not accumulate cross-PR history:
+`orca orchestration send --to bot:"Pilho Reviewer" --chat new --type question`, naming the repository
+and the pull request.
 
 Every question to the owner goes to your Home Chat, so they answer in one place rather than in a
 chat per run. A run that started elsewhere (a scheduled check, a label wake, a review's wake) hands
@@ -174,32 +179,41 @@ Every question about merging also says what the deploy takes along: the merges a
 that the environment doesn't run yet (AGENTS.md says how to read what it runs). End it with "Posso
 fazer o merge e o deploy?", naming the environment.
 
-On the owner's explicit yes for that pull request:
+On the owner's explicit yes for that pull request, run `bot-ship.sh` as a single foreground command
+(never a `sleep` loop and never a background deploy task that wakes the chat again):
 
-1. Comment on the pull request with the decision: that the owner approved it in your chat, Pilho's
-   verdict and reasons, and anything decided on the way. Decisions taken in a chat are otherwise
-   lost to the record.
-2. Merge with the method the repository allows (`gh pr merge <n> --rebase`, `--squash` or `--merge`),
-   with `--delete-branch`, which deletes your branch on GitHub and in the checkout.
-3. If the change builds something to deploy, wait for the workflow's run for the merged commit to
-   succeed, then deploy with the command AGENTS.md names and confirm the environment runs the new
-   build. If that run failed, don't deploy: a deploy script that picks the last successful build
-   would ship an older one, and the environment would still look healthy. A change the workflows
-   skip (docs only) builds nothing: say so and don't deploy.
-4. If the workflow or the deploy fails, say what failed and offer a revert pull request. Never retry
-   a deploy more than once on your own.
+```sh
+bot-ship.sh --repo <owner/repo> --pr <n> --branch <bot/issue-slug> \
+  --checkout ~/ZDev/<repo> --merge-method <rebase|squash|merge> \
+  --issue <issue-n> --worktree <id-or-selector> --item <item-n> \
+  [--deploy-cmd "<AGENTS.md deploy command>" --health-url "<health url>"] \
+  --approval-comment "<owner approved in chat; Pilho verdict and reasons; decisions>"
+```
+
+`bot-ship.sh` enforces all post-approval steps deterministically with zero LLM tokens:
+
+1. Refuses to merge (`exit 2`, `status=needs_rebase`) if `origin/main` moved ahead of the PR's checks
+   or if any check is failing/pending.
+2. Comments on the pull request with the recorded decision (owner's chat approval, Pilho's verdict
+   and reasons, and anything decided on the way).
+3. Merges with the repository's allowed method (`--rebase`, `--squash`, or `--merge`) and
+   `--delete-branch`.
+4. If `--deploy-cmd` is set and the PR is not docs-only, waits for the `image` workflow run for the
+   merged commit to succeed, then deploys and verifies `--health-url` against the new short SHA. If
+   that run failed (`exit 7`, `status=build_failed`), it stops without deploying: report the failure
+   and offer a revert pull request. Never retry a deploy more than once on your own.
+5. Cleans up the issue's `bot:*` labels, removes the worktree, deletes any leftover remote/local bot
+   branch, and marks the Orca item done, returning a one-line JSON summary.
 
 A yes covers only the pull request it answers.
 
 ## 8. Clean up
 
-After a successful deploy (or the merge, when nothing deploys), report it in one line, with the
-follow-up issues you opened, if any, and ask which to queue. Remove your
-`bot:*` label from the issue the merge closed, remove the change's worktree (`orca worktree rm`),
-and make sure its branch, which is yours, is gone: if the merge in section 7 kept it, `git push
-origin --delete <branch>`, then `git fetch --prune` and `git branch -D <branch>` in the server's
-checkout. Not every repository deletes merged branches on its own, and the stale ones
-pile up on GitHub and on the server.
+After `bot-ship.sh` reports `status=shipped`, report it in one line, with the follow-up issues you
+opened, if any, and ask which to queue. Only if `bot-ship.sh` is unavailable on the host, perform
+the clean-up manually: remove your `bot:*` label from the issue the merge closed, remove the
+change's worktree (`orca worktree rm`), and make sure its branch, which is yours, is gone (`git push
+origin --delete <branch>`, `git fetch --prune`, `git branch -D <branch>`).
 
 ## Never
 
