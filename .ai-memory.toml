@@ -1,0 +1,4 @@
+# ai-memory routing for this repository.
+# See https://github.com/akitaonrails/ai-memory/blob/main/docs/marker-file.md
+workspace = "lchaves"
+project = "fonchaves-ai-skills"
