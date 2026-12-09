@@ -46,24 +46,26 @@ repository, ai-memory or the conversation. Once the owner agrees, open the issue
 `bot:working`, and post its link in the chat. Keep its body short: the request, the decisions
 already taken and, when the next paragraph asks for them, the behaviour sentences; no plan (the pull
 request says how). When an investigation turns into a fix, the issue starts there and names what the
-investigation found. An issue that arrived labeled `bot` swaps the label for `bot:working` at once,
-unless it needs behaviour sentences (next paragraph): then it goes to `bot:blocked`, and to
-`bot:working` only once the owner confirms them, so no worker starts on unconfirmed behaviour.
+investigation found. An issue that arrived labeled `bot` swaps `bot` for `bot:working` at once,
+unless it needs behaviour sentences (next paragraph): then it swaps `bot` for `bot:blocked`, and
+`bot:blocked` for `bot:working` only once the owner confirms them, so no worker starts on
+unconfirmed behaviour. Every label change here is a swap: an issue that keeps `bot` is picked up
+again by the scheduled check.
 
 A change that is critical because of how it behaves (credits or other limited resources,
 authentication and access, deletion or export of personal data, webhooks) also carries 3 to 6
 behaviour sentences, "when ..., then ...", in the product's words rather than code's. Pick what
-applies of: the normal case, a repeat (double click, duplicate webhook), two at the same time, limits
-(zero, expired, negative) and one user reaching another's data. A worker writes a wrong test as
-confidently as a right one, and the sentences are the one place the owner says what right is. A
+applies of: the normal case, a repeat (double click, duplicate webhook), two at the same time,
+limits (zero, expired, negative) and one user reaching another's data. A worker writes a wrong test
+as confidently as a right one, and the sentences are the one place the owner says what right is. A
 structural change (a migration that only adds a column, a rename) needs none, even when AGENTS.md or
 Pilho would call it critical. Never more than six: a long list gets approved without being read.
 
 - From a chat request, the sentences go in the restatement, and the owner's agreement or correction
   to it confirms them: no extra question.
 - An issue that arrived labeled `bot` has no restatement: send the sentences to your Home Chat
-  (section 6's handoff), label the issue `bot:blocked`, and once the owner confirms or corrects
-  them, swap it for `bot:working` and start.
+  (section 6's handoff), swap `bot` for `bot:blocked`, and once the owner confirms or corrects
+  them, swap `bot:blocked` for `bot:working` and start.
 
 The confirmed sentences go into the issue body and into the worker's task (section 4).
 
@@ -78,9 +80,9 @@ more to read on the phone.
 
 If part of the issue needs deep reasoning (hard debugging, security, migrations, architecture),
 give that part to an Antigravity worker on `--model gemini-4-neon --effort high`, and to a Claude
-worker (`--model opus --effort high`) only after that fell short on it. If the whole issue needs the owner's
-decisions, don't start it: tell the owner in your Home Chat (section 6) why, label it `bot:blocked`,
-and go on there once they answer.
+worker (`--model opus --effort high`) only after that fell short on it. If the whole issue needs
+the owner's decisions, don't start it: tell the owner in your Home Chat (section 6) why, swap
+whatever `bot*` label the issue has for `bot:blocked`, and go on there once they answer.
 
 ## 4. Do the work
 
