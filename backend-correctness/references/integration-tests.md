@@ -14,7 +14,10 @@ this skill: races, duplicate webhooks, missing ownership checks.
 Write the `describe`/`it` sentences before the test bodies, as "when ..., then ...". They are the
 specification: a test written from a wrong sentence passes with the same confidence as a right one,
 so show the sentences to whoever owns the behaviour (in the plan, the report or the pull request).
-Cover:
+When the project's workflow has an owner or developer who confirms behaviour, get the sentences
+confirmed before writing the tests: an agent can't tell a wrong expectation from a right one, and a
+test written first anchors the review on code instead of on what should happen. Name each test
+after its sentence. Cover:
 
 - **Happy path**: the normal case works.
 - **Expected errors**: declined payment, invalid field, missing permission; the right status and

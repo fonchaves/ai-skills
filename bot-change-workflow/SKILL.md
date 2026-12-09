@@ -43,10 +43,27 @@ pull request is closed, replaced or never opened.
 
 From a chat request, restate it in a few lines and ask only what you can't settle from the
 repository, ai-memory or the conversation. Once the owner agrees, open the issue, label it
-`bot:working`, and post its link in the chat. Keep its body to two to five lines: the request and the
-decisions already taken, no plan (the pull request says how). When an investigation turns into a
-fix, the issue starts there and names what the investigation found. An issue that arrived labeled
-`bot`: swap the label for `bot:working`.
+`bot:working`, and post its link in the chat. Keep its body short: the request, the decisions
+already taken and, when the next paragraph asks for them, the behaviour sentences; no plan (the pull
+request says how). When an investigation turns into a fix, the issue starts there and names what the
+investigation found. An issue that arrived labeled `bot`: swap the label for `bot:working`.
+
+A change that is critical because of how it behaves (credits or other limited resources,
+authentication and access, deletion or export of personal data, webhooks) also carries 3 to 6
+behaviour sentences, "when ..., then ...", in the product's words rather than code's. Pick what
+applies of: the normal case, a repeat (double click, duplicate webhook), two at the same time, limits
+(zero, expired, negative) and one user reaching another's data. A worker writes a wrong test as
+confidently as a right one, and the sentences are the one place the owner says what right is. A
+structural change (a migration that only adds a column, a rename) needs none, even when AGENTS.md or
+Pilho would call it critical. Never more than six: a long list gets approved without being read.
+
+- From a chat request, the sentences go in the restatement, and the owner's agreement or correction
+  to it confirms them: no extra question.
+- An issue that arrived labeled `bot` has no restatement: send the sentences to your Home Chat
+  (section 6's handoff), label the issue `bot:blocked`, and start once the owner confirms or corrects
+  them.
+
+The confirmed sentences go into the issue body and into the worker's task (section 4).
 
 Your own label changes wake you. Orca's GitHub app wakes the project's bot in a new conversation
 ("Take over issue labeled ...") whenever an issue's label changes, even when you or your worker
@@ -106,6 +123,9 @@ told what a green check may not cost:
 - A change that touches a limited resource (credits, balances, quotas, stock, seats, invitations),
   webhooks or payments, or permissions and row-level security: the worker loads the
   `backend-correctness` skill.
+- With confirmed behaviour sentences (section 3), the worker writes one test per sentence, named
+  after it, against the real database, and the pull request lists each sentence with the test that
+  covers it, so the owner can check the coverage without reading the code.
 
 Problems you find on the way that the change doesn't need (a bug elsewhere, a finding moved out of
 the pull request) become follow-up issues with no label. List them to the owner with your report;

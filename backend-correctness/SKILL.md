@@ -54,7 +54,8 @@ Source: adapted from Mano Deyvin, "Fundamentos de Engenharia de Software para Vi
    role queries run as, the existing test setup. Follow its patterns rather than adding a library.
 3. Write the behaviour sentences (`describe`/`it`, "when ..., then ...") for the change, including
    repetition, limits and access by another user, and show them in your plan or report. They are
-   the expected behaviour; a test written from a wrong sentence passes with full confidence.
+   the expected behaviour; a test written from a wrong sentence passes with full confidence. Where
+   the workflow has an owner who confirms behaviour, get them confirmed before writing tests.
 4. Implement with the database enforcing the invariant, then the integration tests from those
    sentences. Run the project's full test command.
 5. Report what is protected and how, the tests that prove it, and anything left unverified.
