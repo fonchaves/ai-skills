@@ -14,8 +14,8 @@ retrofit once data and code depend on its absence.
 - [ ] A non-login app role, with no `BYPASSRLS` and owning nothing, that user queries run as through
       one helper (`withUser(userId, tx => ...)`: transaction, `SET LOCAL ROLE`, the user in a
       transaction-local setting the policies read). This holds only while server code alone
-      connects; a database clients reach directly reads the verified identity (`auth.uid()`)
-      instead ([client-trust.md](client-trust.md)).
+      connects. When clients reach the database directly, policies use the verified identity
+      (`auth.uid()`) instead ([client-trust.md](client-trust.md)).
 - [ ] The owner connection is used only by the migrator, sign-in and health check, and a lint rule
       (`no-restricted-imports`) rejects any other import of it.
 - [ ] Tables that belong to no user: internal ones (counters, usage) refuse every row with grants

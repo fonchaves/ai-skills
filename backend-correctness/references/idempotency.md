@@ -40,7 +40,9 @@ and reuse it on every retry of that operation. A key generated per HTTP attempt 
 
 ## Own endpoints that create orders or payments
 
-Accept an `Idempotency-Key` header. Store the key, scoped to the user, with a unique constraint and
+Require an `Idempotency-Key` header and reject a request without one with 400, so a timeout and
+retry can't charge twice. Don't generate a missing key on the server: a key made per request
+differs on every retry and deduplicates nothing. Store the key unique on (user, operation, key) with
 the response it produced; a repeated key returns the stored response without running again. A
 repeated key with a different body is a 422, not a second operation.
 
