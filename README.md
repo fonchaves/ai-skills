@@ -12,6 +12,7 @@ same folder works in Claude Code, OpenAI Codex, Google Antigravity and any other
 | [penpot-design](penpot-design/SKILL.md) | Designs in Penpot: screens, mockups, dashboards, UI kits, design systems, components, colour and type styles, light/dark themes, design tokens, prototypes, design-to-code and design-system audits. Ships a tested helper library, a 70-icon set and a list of the Penpot API traps that break designs or hang the plugin. | A Penpot MCP server, with the Penpot MCP plugin open in the file you want to edit. |
 | [brainstorm-gaps](brainstorm-gaps/SKILL.md) | Stress-tests an idea, project or plan to surface what you aren't seeing: unstated assumptions, failure modes, dismissed alternatives, hidden costs. Asks short rounds of ranked questions, each with a recommended answer and the cheapest way to check it, and stops early. Writes no files. | Nothing. Loads only when you name it or ask for blind spots. |
 | [bot-change-workflow](bot-change-workflow/SKILL.md) | The owner's workflow for an Orca bot on the devbox server: from a request in its chat (or an issue or GitHub mention) to an issue, a pull request, Codex's review rounds, the Pilho Reviewer gate, the owner's yes, the merge, the deploy and the clean-up. Project specifics come from each repository's `AGENTS.md`. | Orca bots on the devbox server, `gh` signed in, Codex reviewing pull requests on GitHub. |
+| [backend-correctness](backend-correctness/SKILL.md) | Keeps server code correct under concurrency, retries and hostile clients: race conditions on limited resources fixed in the database, idempotent webhooks and payment calls, server-side prices and permissions, secrets kept off the browser, row-level security as a second barrier, behaviour-preserving refactors, and integration tests against a real test database. Also runs a read-only backend audit and a new-project checklist. | Nothing. Examples assume Postgres with Drizzle, Next.js and Vitest or `bun test`. |
 | [release-notes](release-notes/SKILL.md) | Picks the Conventional Commits type that decides a change's semver bump, and writes the release note users read, in each of the project's languages, as a per-change file that a script gathers at release. Reads the project's releasing guide, and can set one up with release-please. | A project whose releases a tool such as release-please numbers from commit types. |
 
 ## Installation
@@ -44,8 +45,8 @@ Start a new agent session after installing. Agents read the skill list when a se
 Orca bots don't read the user-wide folders: Orca links into each bot's session the skills it
 finds in the `.agents/skills/` (or `.claude/skills/`) folder of the projects set as the bot's
 skill sources. `.agents/skills/` here holds links to the skills meant for the owner's bots
-(`bot-change-workflow`, `release-notes`), so adding this repository as a bot's skill source in
-Orca gives it those two.
+(`bot-change-workflow`, `release-notes`, `backend-correctness`), so adding this repository as a
+bot's skill source in Orca gives it those three.
 
 You don't need to name a skill when you ask for something. The agent reads each skill's
 `description` and loads the skill when the request matches it. For example, with the Penpot MCP
@@ -87,6 +88,28 @@ blind spots, gaps or risks, so ordinary requests don't load it.
 A session plays the idea back as "you said" and "I'm assuming", then asks 3–5 ranked gaps per
 round and ends with three lists: what was decided, the open bets, and the cheapest checks to run
 first.
+
+## backend-correctness
+
+Loads when a change touches a limited resource (credits, balances, stock, coupons, seats), payments
+or webhooks, permissions or row-level security, values from the client, browser-exposed secrets,
+a large file to split, or integration tests for those flows; and when you ask for a backend audit
+or set up a new project's data layer. `SKILL.md` holds the rules for every run and three modes
+(implementing a change, a read-only audit reported in the chat or as GitHub issues, and a
+new-project checklist); each topic has a reference it loads when the work needs it:
+
+| Reference | Topic |
+|---|---|
+| [race-conditions.md](backend-correctness/references/race-conditions.md) | Read-decide-write races, fixed by constraint, conditional update or row lock |
+| [idempotency.md](backend-correctness/references/idempotency.md) | Webhooks, idempotency keys, retried jobs |
+| [client-trust.md](backend-correctness/references/client-trust.md) | Server-side values, secrets, row-level security policies |
+| [refactoring.md](backend-correctness/references/refactoring.md) | Splitting a large mixed file without changing behaviour |
+| [integration-tests.md](backend-correctness/references/integration-tests.md) | Behaviour sentences, real routes and test database, honest tests |
+| [audit.md](backend-correctness/references/audit.md) | Read-only audit checklist and output |
+| [new-project.md](backend-correctness/references/new-project.md) | Ownership, app role, RLS tests, start-up safety, test harness |
+
+Adapted from Mano Deyvin's article
+["Fundamentos de Engenharia de Software para Vibe Coders"](https://manodeyvin.com.br/p/fundamentos-de-engenharia-de-software).
 
 ## release-notes
 
