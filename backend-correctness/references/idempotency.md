@@ -25,8 +25,12 @@ miss. What the claim protects depends on where the effect lands.
   state = 'pending' AND attempt = <its attempt>`; local writes that depend on the result commit in
   that transaction only if it affected one row. Zero rows means the holder lost its lease: it
   writes nothing, and the provider's idempotency key turns its call into a repeat, not a second
-  effect. A holder whose call
-  fails ends its lease (`lease_until = now()`) so the next attempt takes over at once.
+  effect. A holder whose call fails releases its lease, fenced like the completion: `UPDATE ... SET
+  lease_until = NULL WHERE <key> AND state = 'pending' AND attempt = <its attempt>`, so a late
+  holder can't drop a newer holder's live lease. Release at once only when a retry can't duplicate:
+  the provider takes the idempotency key, or the request never reached it. An ambiguous failure
+  (timeout, reset after sending) without a provider key keeps the lease until it expires, and the
+  choice below applies.
 - **A conflict on an external operation** reads the row. `done`: return the stored result.
   `pending` with a live lease: someone holds it, so don't call. `pending` with an expired lease (the
   holder crashed): take it over with `UPDATE ... SET lease_until = now() + <lease>, attempt =
@@ -57,22 +61,22 @@ already do this?" search against an index that lags (a search API, a replica) is
 2. **Claim the event first**, in a `processed_events` table unique on `(provider, event_id)` (or one
    table per provider): IDs from two providers can collide, and one would swallow the other. A
    conflict follows the operation record above. Answer 2xx only when the event is `done`, or when a
-   sweeper or job retries expired `pending` rows (the durable row then owns the retry). Without
-   one, a held `pending`, a lost takeover or a failed call answers a retryable 409 or 503, so the
-   provider redelivers after the lease expires: a 2xx tells it to stop, and a crashed holder's
-   event is lost.
+   sweeper or job retries expired `pending` rows (the durable row then owns the retry). Without one,
+   a held `pending`, a lost takeover or a failed call answers 503, so the provider redelivers after
+   the lease expires: a 2xx tells it to stop, and a crashed holder's event is lost.
 3. **Don't rely on arrival order.** `subscription.updated` can arrive before `created`. When the
    handler needs current state, fetch the object from the provider's API instead of applying the
    event's snapshot on top of local state.
-4. **Answer fast.** Providers time out and redeliver slow handlers. If the project already has a
-   job queue, move the heavy work to a job, recording the event and the job (or an outbox row) in
-   the same transaction and dispatching after commit from that row; with a Postgres-backed queue
-   the job insert itself joins the transaction. The job then owns the retry, so 2xx after commit is
-   safe. **A webhook lost after a 2xx**: the event claim committed, the handler answered and
-   crashed before enqueueing, and the redelivery was discarded as a duplicate. Don't add a queue
-   only for this.
-5. **Answer 2xx to duplicates of a `done` event and to events you ignore.** A 4xx or 5xx makes the
-   provider retry, and some disable an endpoint after repeated failures.
+4. **Answer fast.** Providers time out and redeliver slow handlers. If the project already has a job
+   queue, move the heavy work to a job, recording the event and the job (or an outbox row) in the
+   same transaction and dispatching after commit from that row; with a Postgres-backed queue the job
+   insert itself joins the transaction and is durable from the commit. With an external queue, no
+   job exists until the outbox relay (the process that enqueues undispatched rows) sends it, so the
+   relay owns the retry until then. Either way 2xx after commit is safe. **A webhook lost after a
+   2xx**: the event claim committed, the handler answered and crashed before enqueueing, and the
+   redelivery was discarded as a duplicate. Don't add a queue only for this.
+5. **Answer 2xx to duplicates of a `done` event and to events you ignore.** A non-2xx makes the
+   provider retry or give up, and some disable an endpoint after repeated failures.
 
 ## Outgoing calls that charge or create
 
@@ -108,7 +112,7 @@ random UUIDs, or IDs of your own records.
   other gets 409 or the same response.
 - When the same key arrives with a different body, then the answer is 422.
 - When a pending operation's lease expired, then exactly one retry runs it.
-- When a delivery finds its event `pending` and no sweeper runs, then it answers 409 or 503.
+- When a delivery finds its event `pending` and no sweeper runs, then it answers 503.
 
 Fake only the provider (its signature with a test secret, its API responses); the handler, the
 database and the `processed_events` table are real.
