@@ -32,8 +32,8 @@ policies use `auth.uid()`, and the `service_role` key stays on the server.
       ([race-conditions.md](race-conditions.md)).
 - [ ] No state that must hold across requests in process memory; assume the web and workers run
       as several copies.
-- [ ] Start-up work (seeding, migrations, config rows) is safe to run twice at once: an advisory
-      lock or `ON CONFLICT`.
+- [ ] Start-up work (seeding, migrations, config rows) is safe to run twice at once: the blocking
+      advisory lock (`pg_advisory_lock`, not try-and-skip) or `ON CONFLICT`.
 - [ ] Long or retried work runs as jobs that carry IDs only and are idempotent.
 - [ ] Webhooks follow [idempotency.md](idempotency.md) from the first one: raw-body signature, a
       processed-events table.

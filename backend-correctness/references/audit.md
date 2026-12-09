@@ -1,9 +1,11 @@
 # Read-only audit
 
 Read code and run read-only commands only: no file edits, no migrations, no installs, no commits,
-no writes to any database. An audit that changes things can't be trusted as a picture of the
-project, and a migration run against the wrong database can't be undone. Running the existing test
-suite is fine if it uses a separate test database; say so if you can't tell.
+and no writes to the project's real databases (development, beta, production). An audit that
+changes things can't be trusted as a picture of the project, and a migration run against the wrong
+database can't be undone. The existing test suite may run only against an isolated test database
+(its own database or container); if you can't tell which database it uses, don't run it, and say
+so.
 
 ## What to check
 

@@ -11,10 +11,11 @@ customer emailed twice, credits added twice, two subscriptions, two charges.
    the exact bytes; a parsed and re-serialized JSON body fails verification or, worse, tempts
    skipping it. In a Next.js route handler read `await req.text()` and pass that to the provider's
    verifier. An unverified webhook is an open endpoint that grants whatever it handles.
-2. **Insert the event ID first.** A `processed_events` table with the provider's event ID as a
-   unique key (plus provider and received time). Insert with `ON CONFLICT DO NOTHING RETURNING`;
-   no row back means it was already handled: answer 2xx and stop. Do the insert and the business
-   writes in one transaction, so a crash between them doesn't mark an event done that wasn't.
+2. **Insert the event ID first.** A `processed_events` table unique on `(provider, event_id)`
+   (or one table per provider): IDs from two providers can collide, and one would swallow the
+   other. Insert with `ON CONFLICT DO NOTHING RETURNING`; no row back means it was already
+   handled: answer 2xx and stop. Do the insert and the business writes in one transaction, so a
+   crash between them doesn't mark an event done that wasn't.
 3. **Don't rely on arrival order.** `subscription.updated` can arrive before `created`. When the
    handler needs current state, fetch the object from the provider's API instead of applying the
    event's snapshot on top of local state.
@@ -42,12 +43,27 @@ repeated key with a different body is a 422, not a second operation.
 outlive the account, and two legitimate operations by one person collide. Use provider event IDs,
 random UUIDs, or IDs of your own records.
 
-## Jobs and scripts
+## Side effects outside the database
 
-A retried job or a cron that runs twice is a redelivered webhook. Same fix: an atomic marker (a
-unique row, an exclusive file create) written before or with the side effect. A "did I already do
-this?" search against an index that lags (a search API, a replica) is not a marker; see
-[race-conditions.md](race-conditions.md).
+A marker only protects what commits with it. **A marker committed before an external call** (a
+provider charge, an email, creating a GitHub issue) loses the effect when the process dies in
+between: every retry sees the marker and skips.
+
+- **Effects in the database**: the marker and the business writes in one transaction.
+- **External effects**: record the operation with a state, `pending` in the same transaction as the
+  business writes, then `done` with the external result (the charge ID, the issue URL). Skip only
+  when `done`. A `pending` row older than a timeout is retried by the next delivery or a sweeper,
+  and the call carries the provider's idempotency key, so a retry after a crash doesn't duplicate.
+  Writing the intent in the transaction and sending it afterwards is the transactional outbox
+  pattern.
+- **A provider with no idempotency key** forces a choice, made explicitly per effect: claim then
+  call is at-most-once (a crash loses the effect), call then record is at-least-once (a crash may
+  duplicate it). Add a way to detect the rare miss: for the GitHub-issue case, a `pending` claim
+  older than a few minutes falls back to searching for the issue before creating it again.
+
+A retried job or a cron that runs twice is a redelivered webhook, with the same fix. A "did I
+already do this?" search against an index that lags (a search API, a replica) is not a marker on
+its own; see [race-conditions.md](race-conditions.md).
 
 ## Test
 

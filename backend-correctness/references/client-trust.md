@@ -44,8 +44,8 @@ The model: every user-owned table has a `user_id` column; the code filters every
 Postgres row-level security limits the app's queries to the current user's rows as a second
 barrier.
 
-- **Run user queries as a role the policies apply to.** The table owner and any role with
-  `BYPASSRLS` ignore policies. A pattern that works: a non-login app role with no `BYPASSRLS` that
+- **Run user queries as a role the policies apply to.** The table owner (unless the table has
+  `FORCE ROW LEVEL SECURITY`) and any role with `BYPASSRLS` ignore policies. A pattern that works: a non-login app role with no `BYPASSRLS` that
   owns nothing; a helper (`withUser(userId, tx => ...)`) opens a transaction, `SET LOCAL ROLE` to
   it and sets the user in a setting (`set_config('app.user_id', ..., true)`); policies compare
   `user_id` with that setting. The owner connection is allowed only in a few named places (sign-in,
@@ -70,7 +70,9 @@ allows in plain language: who can select, insert, update and delete which rows. 
 - **`USING (true)` or `WITH CHECK (true)`**: everyone gets every row.
 - **No comparison with the current user** (`app.user_id`, `auth.uid()`): the policy filters nothing
   that matters.
-- **`UPDATE` with `USING` but no `WITH CHECK`**: a user can move a row to another `user_id`.
+- **A `WITH CHECK` broader than `USING`** on an `UPDATE` or `ALL` policy, or one that doesn't
+  constrain `user_id`: the user can move their row to another `user_id`. A policy with no
+  `WITH CHECK` is not this hole: Postgres then applies `USING` to the new row too.
 - **RLS enabled with no policy** on a table the app reads: it reads nothing, and someone will
   "fix" it with `USING (true)`.
 

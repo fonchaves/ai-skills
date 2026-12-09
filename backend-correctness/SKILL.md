@@ -23,8 +23,10 @@ Source: adapted from Mano Deyvin, "Fundamentos de Engenharia de Software para Vi
   row lock. Redis locks, in-memory locks, queues and cache reads don't protect a write they don't
   own, and a disabled button is only UX.
 - **Every side effect that can be retried is idempotent.** Providers redeliver webhooks, clients
-  retry on timeouts, users double-click. Record an atomic unique marker (event ID, idempotency key)
-  before or with the side effect, never after a "did I already do this?" read.
+  retry on timeouts, users double-click. A database write commits in one transaction with a unique
+  marker (event ID, idempotency key); an external effect (a provider call, an email) is recorded as
+  pending, then done, and carries the provider's idempotency key. Never rely on a "did I already do
+  this?" read, and never mark done before the effect happened.
 - **The server decides.** Anything in the browser can be read and changed. Recompute prices,
   discounts, totals, permissions and plan limits on the server, and ignore those fields from the
   request body. Secrets never reach the browser bundle.

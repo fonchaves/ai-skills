@@ -40,17 +40,20 @@ or the lock serializes them.
 - **Check-then-act against an eventually consistent read**: a "dedup" step that searches an index
   (a search API, a replica, a cache) before acting still duplicates, because the index lags the
   write. Real case: a webhook handler searched GitHub issues for the note's ID before creating the
-  issue; a redelivery seconds later didn't find the first issue yet and created a second. Fix:
-  write an atomic unique marker before the side effect (a row with a unique key, or an exclusive
-  file create such as `open(path, "x")`), and skip when the marker already exists.
+  issue; a redelivery seconds later didn't find the first issue yet and created a second. Fix: an
+  atomic claim (a row with a unique key, or an exclusive file create such as `open(path, "x")`)
+  with a state, so a crash between the claim and the call isn't lost; see "Side effects outside
+  the database" in [idempotency.md](idempotency.md).
 
 ## Several copies of a process
 
 Assume the web and any worker may each run as several copies. State that must hold across
 requests lives in the database, never in a module-level variable. Work that runs at start-up
-(seeding, migrations, writing a config row) must be safe to run twice at once: take a Postgres
-advisory lock (`pg_advisory_lock`, or `pg_try_advisory_lock` to skip) or make the write tolerate the
-race (`ON CONFLICT`). If the end-to-end setup can start two copies of the web (an env var such as
+(seeding, migrations, writing a config row) must be safe to run twice at once: take the blocking
+Postgres advisory lock (`pg_advisory_lock`), or make the write tolerate the race (`ON CONFLICT`).
+**A copy serves before migrations finish**: it took `pg_try_advisory_lock`, failed and skipped.
+Required work blocks on the lock (or waits for a durable completion marker before serving);
+try-lock-and-skip is only for optional or idempotent background work. If the end-to-end setup can start two copies of the web (an env var such as
 `E2E_WEB_COPIES=2`), run it after touching shared state.
 
 ## Existing data
