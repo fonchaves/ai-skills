@@ -46,7 +46,9 @@ repository, ai-memory or the conversation. Once the owner agrees, open the issue
 `bot:working`, and post its link in the chat. Keep its body short: the request, the decisions
 already taken and, when the next paragraph asks for them, the behaviour sentences; no plan (the pull
 request says how). When an investigation turns into a fix, the issue starts there and names what the
-investigation found. An issue that arrived labeled `bot`: swap the label for `bot:working`.
+investigation found. An issue that arrived labeled `bot` swaps the label for `bot:working` at once,
+unless it needs behaviour sentences (next paragraph): then it goes to `bot:blocked`, and to
+`bot:working` only once the owner confirms them, so no worker starts on unconfirmed behaviour.
 
 A change that is critical because of how it behaves (credits or other limited resources,
 authentication and access, deletion or export of personal data, webhooks) also carries 3 to 6
@@ -60,8 +62,8 @@ Pilho would call it critical. Never more than six: a long list gets approved wit
 - From a chat request, the sentences go in the restatement, and the owner's agreement or correction
   to it confirms them: no extra question.
 - An issue that arrived labeled `bot` has no restatement: send the sentences to your Home Chat
-  (section 6's handoff), label the issue `bot:blocked`, and start once the owner confirms or corrects
-  them.
+  (section 6's handoff), label the issue `bot:blocked`, and once the owner confirms or corrects
+  them, swap it for `bot:working` and start.
 
 The confirmed sentences go into the issue body and into the worker's task (section 4).
 
