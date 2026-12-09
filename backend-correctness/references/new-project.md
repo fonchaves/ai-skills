@@ -16,10 +16,13 @@ retrofit once data and code depend on its absence.
       transaction-local setting the policies read).
 - [ ] The owner connection is used only by the migrator, sign-in and health check, and a lint rule
       (`no-restricted-imports`) rejects any other import of it.
-- [ ] Tables that belong to no user: a policy that refuses every row, grants revoked from the app
-      role.
+- [ ] Tables that belong to no user: internal ones (counters, usage) refuse every row with grants
+      revoked from the app role; shared data the app reads (catalogs, plans) gets a read-only
+      policy and no write path.
 - [ ] Anything that must reach another user's rows is a `SECURITY DEFINER` function doing one narrow
-      thing, taking the user from the session setting, granted to the app role only.
+      thing, taking the user from the session setting, with `REVOKE ALL ... FROM PUBLIC`,
+      `GRANT EXECUTE` to the app role only, and a pinned `SET search_path`
+      ([client-trust.md](client-trust.md)).
 - [ ] Sensitive fields (role, balance, plan, payment status) are written only by server code, never
       by a policy that lets the user update their row freely.
 

@@ -20,7 +20,11 @@ customer emailed twice, credits added twice, two subscriptions, two charges.
    handler needs current state, fetch the object from the provider's API instead of applying the
    event's snapshot on top of local state.
 4. **Answer 2xx fast.** Providers time out and redeliver slow handlers. If the project already has
-   a job queue, record the event and enqueue the heavy work; don't add a queue only for this.
+   a job queue, move the heavy work to a job, but record the event and the job (or an outbox row)
+   in the same transaction, and dispatch after commit from that row; with a Postgres-backed queue
+   the job insert itself joins the transaction. **A webhook lost after a 2xx**: the event marker
+   committed, the handler answered and crashed before enqueueing, and the redelivery was discarded
+   as a duplicate. Don't add a queue only for this.
 5. **Answer 2xx to duplicates and events you ignore.** A 4xx or 5xx makes the provider retry, and
    some disable an endpoint after repeated failures.
 

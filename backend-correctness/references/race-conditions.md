@@ -12,9 +12,9 @@ Pick the first that can express the rule. Each makes the database refuse the sec
 the guarantee holds across requests, processes and copies of the app.
 
 1. **Unique constraint.** "At most one X per Y" (one redemption per user and coupon, one
-   subscription per account, one processed event per ID) is a unique index. Insert with
-   `ON CONFLICT DO NOTHING` (`.onConflictDoNothing()` in Drizzle) and treat an empty `RETURNING`
-   as "already done".
+   subscription per account, one processed event per `(provider, event_id)`) is a unique index.
+   Insert with `ON CONFLICT DO NOTHING` (`.onConflictDoNothing()` in Drizzle) and treat an empty
+   `RETURNING` as "already done".
 2. **Atomic conditional update.** "Take one if any are left" is one statement:
    `UPDATE coupons SET uses = uses + 1 WHERE id = $1 AND uses < max_uses RETURNING id`. Zero rows
    affected means the limit was reached; answer with the business error, don't retry blindly. A
@@ -47,14 +47,15 @@ or the lock serializes them.
 
 ## Several copies of a process
 
-Assume the web and any worker may each run as several copies. State that must hold across
-requests lives in the database, never in a module-level variable. Work that runs at start-up
-(seeding, migrations, writing a config row) must be safe to run twice at once: take the blocking
-Postgres advisory lock (`pg_advisory_lock`), or make the write tolerate the race (`ON CONFLICT`).
+Assume the web and any worker may each run as several copies. State that must hold across requests
+lives in the database, never in a module-level variable. Work that runs at start-up (seeding,
+migrations, writing a config row) must be safe to run twice at once: take the blocking Postgres
+advisory lock (`pg_advisory_lock`), or make the write tolerate the race (`ON CONFLICT`).
 **A copy serves before migrations finish**: it took `pg_try_advisory_lock`, failed and skipped.
 Required work blocks on the lock (or waits for a durable completion marker before serving);
-try-lock-and-skip is only for optional or idempotent background work. If the end-to-end setup can start two copies of the web (an env var such as
-`E2E_WEB_COPIES=2`), run it after touching shared state.
+try-lock-and-skip is only for optional or idempotent background work. If the end-to-end setup can
+start two copies of the web (an env var such as `E2E_WEB_COPIES=2`), run it after touching shared
+state.
 
 ## Existing data
 

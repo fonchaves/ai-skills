@@ -45,16 +45,24 @@ Postgres row-level security limits the app's queries to the current user's rows 
 barrier.
 
 - **Run user queries as a role the policies apply to.** The table owner (unless the table has
-  `FORCE ROW LEVEL SECURITY`) and any role with `BYPASSRLS` ignore policies. A pattern that works: a non-login app role with no `BYPASSRLS` that
-  owns nothing; a helper (`withUser(userId, tx => ...)`) opens a transaction, `SET LOCAL ROLE` to
-  it and sets the user in a setting (`set_config('app.user_id', ..., true)`); policies compare
-  `user_id` with that setting. The owner connection is allowed only in a few named places (sign-in,
-  migrator, health check), enforced by a lint rule on its import.
-- **Tables that belong to no user** get a policy that refuses every row; the owner role or a
-  narrow `SECURITY DEFINER` function writes them.
-- **Crossing users** is a `SECURITY DEFINER` function that does one narrow thing, takes the user
-  from the session setting rather than an argument, sets `search_path`, and is granted to the app
-  role only.
+  `FORCE ROW LEVEL SECURITY`) and any role with `BYPASSRLS` ignore policies. A pattern that works: a
+  non-login app role with no `BYPASSRLS` that owns nothing; a helper (`withUser(userId, tx => ...)`)
+  opens a transaction, `SET LOCAL ROLE` to it and sets the user in a setting
+  (`set_config('app.user_id', ..., true)`); policies compare `user_id` with that setting. The owner
+  connection is allowed only in a few named places (sign-in, migrator, health check), enforced by a
+  lint rule on its import.
+- **Tables that belong to no user** depend on what the app does with them. Internal tables it
+  must never read through the app role (counters, usage, archives) get a policy that refuses every
+  row; the owner role or a narrow `SECURITY DEFINER` function writes them. Shared data it reads on
+  purpose (catalogs, plans, reference data) gets an explicit read-only policy for the app role and
+  no write path: refusing every row there breaks the app, and the "fix" is usually `USING (true)`
+  on every command.
+- **Crossing users** is a `SECURITY DEFINER` function that does one narrow thing and takes the user
+  from the session setting rather than an argument. Functions are executable by `PUBLIC` by
+  default, so `REVOKE ALL ON FUNCTION ... FROM PUBLIC` before `GRANT EXECUTE ... TO <app role>`.
+  Pin its `search_path` (`SET search_path = public, pg_temp`) or schema-qualify every name: a
+  definer function that resolves names through the caller's `search_path` runs the caller's
+  objects with the owner's rights.
 - **Sensitive fields** (role, balance, payment status, plan) change only through the server or such
   a function, never through a policy that lets the user update their own row freely.
 
