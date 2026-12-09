@@ -67,6 +67,11 @@ between: every retry sees the marker and skips.
   business writes, then `done` with the external result (the charge ID, the issue URL). Skip only
   when `done`. A `pending` row older than a timeout is retried by the next delivery or a sweeper,
   and the call carries the provider's idempotency key, so a retry after a crash doesn't duplicate.
+  Both may find the same stale row, so a retry first takes an atomic lease: `UPDATE ... SET
+  lease_until = now() + interval '5 minutes', attempt = attempt + 1 WHERE id = $1 AND state =
+  'pending' AND lease_until < now() RETURNING attempt`; zero rows means another holds it. Only the
+  holder calls, and it marks `done` only `WHERE attempt = <its attempt>`, so a late holder can't
+  overwrite.
   Writing the intent in the transaction and sending it afterwards is the transactional outbox
   pattern.
 - **A provider with no idempotency key** forces a choice, made explicitly per effect: claim then
