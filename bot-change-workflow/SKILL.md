@@ -161,10 +161,10 @@ A worker that fixes a round's findings doesn't know these rules unless its task 
 in every such task: the round number, which findings it fixes and which it leaves for a follow-up
 issue (you open those), that it answers and resolves every thread, and the test rules of section 4
 (a fix that makes a failing check pass by weakening a test is a new finding, not a fix). Without
-them a worker fixes every finding, round after round. Launch a **fresh** Antigravity worker (`gemini-4-hydrogen`,
-unless the finding touches a critical path) for each review round in the existing worktree rather
-than reusing a long implementation session: reusing one session across rounds bloats worker context
-to 400k–500k tokens.
+them a worker fixes every finding, round after round. Launch a **fresh** Antigravity worker
+(`gemini-4-hydrogen`, unless the finding touches a critical path) for each review round in the
+existing worktree rather than reusing a long implementation session: reusing one session across
+rounds bloats worker context to 400k–500k tokens.
 
 Don't poll and never run `sleep` loops. On repositories watched by `bot-pr-gate.py` (the Orca-native
 `PR gate` automation, running every 5 minutes: `cvone`, `cvone-website`, `mindflok`, `devbox`), the
