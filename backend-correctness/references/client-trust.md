@@ -51,6 +51,11 @@ barrier.
   (`set_config('app.user_id', ..., true)`); policies compare `user_id` with that setting. The owner
   connection is allowed only in a few named places (sign-in, migrator, health check), enforced by a
   lint rule on its import.
+- **A setting is a boundary only when no untrusted caller runs SQL.** Any session can set
+  `app.user_id`, so it holds only while server code alone connects and only the trusted helper sets
+  it, inside the transaction. When clients reach the database directly (Supabase/PostgREST, any RPC
+  surface), policies and definer functions take the user from the verified identity (`auth.uid()`,
+  JWT claims), never from a setting the caller can write.
 - **Tables that belong to no user** depend on what the app does with them. Internal tables it
   must never read through the app role (counters, usage, archives) get a policy that refuses every
   row; the owner role or a narrow `SECURITY DEFINER` function writes them. Shared data it reads on

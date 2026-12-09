@@ -13,9 +13,12 @@ customer emailed twice, credits added twice, two subscriptions, two charges.
    verifier. An unverified webhook is an open endpoint that grants whatever it handles.
 2. **Insert the event ID first.** A `processed_events` table unique on `(provider, event_id)`
    (or one table per provider): IDs from two providers can collide, and one would swallow the
-   other. Insert with `ON CONFLICT DO NOTHING RETURNING`; no row back means it was already
-   handled: answer 2xx and stop. Do the insert and the business writes in one transaction, so a
-   crash between them doesn't mark an event done that wasn't.
+   other. Insert with `ON CONFLICT DO NOTHING RETURNING`, in one transaction with the business
+   writes, so a crash between them doesn't mark an event done that wasn't. No row back: if the
+   handler's effects are database-only, the event is done; answer 2xx and stop. If it has external
+   effects, read the operation's state: `done` answers 2xx and stops, `pending` is resumed by the
+   retry path in "Side effects outside the database", never dropped. Answer 2xx either way: the
+   durable `pending` row owns the retry.
 3. **Don't rely on arrival order.** `subscription.updated` can arrive before `created`. When the
    handler needs current state, fetch the object from the provider's API instead of applying the
    event's snapshot on top of local state.

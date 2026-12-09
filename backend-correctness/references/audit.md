@@ -22,7 +22,9 @@ so.
 - Browser-prefixed env vars, each classed public or secret; secrets in client code or git history
   (list for rotation).
 - Tables without row-level security; each policy in plain language; permissive policies; the
-  connection role user queries run as; places that use the owner or a `BYPASSRLS` connection.
+  connection role user queries run as; places that use the owner or a `BYPASSRLS` connection;
+  whether policies read the user from a setting that a client reaching the database directly
+  could set.
 - `SECURITY DEFINER` functions: what each does, whether `EXECUTE` is revoked from `PUBLIC` and
   granted only to the app role, and whether `search_path` is pinned.
 
