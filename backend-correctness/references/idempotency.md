@@ -42,9 +42,13 @@ and reuse it on every retry of that operation. A key generated per HTTP attempt 
 
 Require an `Idempotency-Key` header and reject a request without one with 400, so a timeout and
 retry can't charge twice. Don't generate a missing key on the server: a key made per request
-differs on every retry and deduplicates nothing. Store the key unique on (user, operation, key) with
-the response it produced; a repeated key returns the stored response without running again. A
-repeated key with a different body is a 422, not a second operation.
+differs on every retry and deduplicates nothing. Claim the key before the side effect: insert
+(user, operation, key) as `pending` with a hash of the request body, unique on those three, with
+`ON CONFLICT DO NOTHING RETURNING`. Looking the key up after the operation lets two concurrent first
+requests both miss and both charge. The winner runs the operation and stores the response as `done`.
+A request whose insert conflicts reads the row: `done` with the same body hash returns the stored
+response, `pending` answers 409 (retry later) without running again, and a different body hash is a
+422. A `pending` left by a crash follows the retry path in "Side effects outside the database".
 
 ## Keys
 
