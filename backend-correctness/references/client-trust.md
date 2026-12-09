@@ -63,11 +63,16 @@ barrier.
   no write path: refusing every row there breaks the app, and the "fix" is usually `USING (true)`
   on every command.
 - **Crossing users** is a `SECURITY DEFINER` function that does one narrow thing and takes the user
-  from the session setting rather than an argument. Functions are executable by `PUBLIC` by
-  default, so `REVOKE ALL ON FUNCTION ... FROM PUBLIC` before `GRANT EXECUTE ... TO <app role>`.
-  Pin its `search_path` (`SET search_path = public, pg_temp`) or schema-qualify every name: a
-  definer function that resolves names through the caller's `search_path` runs the caller's
-  objects with the owner's rights.
+  from the session setting (or the verified identity when clients reach the database directly),
+  never from an argument. Functions are executable by `PUBLIC` by default, so `REVOKE ALL ON
+  FUNCTION ... FROM PUBLIC` before `GRANT EXECUTE ... TO <app role>`.
+- **A definer function's `search_path` holds only schemas untrusted roles can't write, with
+  `pg_temp` last**: otherwise a caller creates an object the function resolves by name, and it runs
+  with the owner's rights. Safest is `SET search_path = pg_catalog, pg_temp` with every name
+  schema-qualified. `SET search_path = public, pg_temp` is safe only while no untrusted role can
+  create in `public` (Postgres 15's default; on older versions, `REVOKE CREATE ON SCHEMA public
+  FROM PUBLIC` and from the app role). Check: `has_schema_privilege('<app role>', 'public',
+  'CREATE')` is false.
 - **Sensitive fields** (role, balance, payment status, plan) change only through the server or such
   a function, never through a policy that lets the user update their own row freely.
 
@@ -80,14 +85,16 @@ reaches the browser.
 List every table in exposed schemas and whether RLS is enabled. For each policy, write what it
 allows in plain language: who can select, insert, update and delete which rows. Flag:
 
-- **`USING (true)` or `WITH CHECK (true)`**: everyone gets every row.
+- **`USING (true)` or `WITH CHECK (true)` on a user-owned table or on a write command**: everyone
+  gets every row. A `FOR SELECT USING (true)` on a deliberately shared, non-sensitive table (see
+  above) is fine.
 - **No comparison with the current user** (`app.user_id`, `auth.uid()`): the policy filters nothing
   that matters.
 - **A `WITH CHECK` broader than `USING`** on an `UPDATE` or `ALL` policy, or one that doesn't
   constrain `user_id`: the user can move their row to another `user_id`. A policy with no
   `WITH CHECK` is not this hole: Postgres then applies `USING` to the new row too.
 - **RLS enabled with no policy** on a table the app reads: it reads nothing, and someone will
-  "fix" it with `USING (true)`.
+  "fix" it with `USING (true)` on every command.
 
 Propose the minimal policy: the user's own rows, and no write path to sensitive fields.
 

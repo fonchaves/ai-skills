@@ -26,19 +26,24 @@ so.
   whether policies read the user from a setting that a client reaching the database directly
   could set.
 - `SECURITY DEFINER` functions: what each does, whether `EXECUTE` is revoked from `PUBLIC` and
-  granted only to the app role, and whether `search_path` is pinned.
+  granted only to the app role, whether `search_path` is pinned with `pg_temp` last, and whether
+  the app role can create in a schema on it (`has_schema_privilege('<app role>', 'public',
+  'CREATE')`).
 
 **Race conditions**
 - Every read-decide-write on a limited resource, and whether a unique constraint, a conditional
   update checking affected rows, or a row lock protects it.
-- State kept in process memory; start-up work that two copies would run at once.
+- State kept in process memory; start-up work that two copies would run at once; copies that
+  serve before migrations finish.
 - Dedup by searching or reading a lagging index before acting.
 
 **Idempotency**
-- Webhook signature verification on the raw body; a processed-events table with a unique event ID;
-  handling of out-of-order events; slow handlers.
+- Webhook signature verification on the raw body; a processed-events table unique on
+  `(provider, event_id)`; handling of out-of-order events; slow handlers.
+- External effects recorded `pending` then `done` with a lease, not marked done before the call.
 - Idempotency keys on outgoing charge or create calls, and whether they're reused on retry.
-- `Idempotency-Key` on own endpoints that create orders or payments; personal data used as a key.
+- Own endpoints that create orders or payments require an `Idempotency-Key` and claim it before the
+  side effect; personal data used as a key.
 
 **Separation of responsibilities**
 - The longest files, and which mix UI, business rules and data or external-service access.

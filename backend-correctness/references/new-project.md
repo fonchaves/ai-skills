@@ -22,9 +22,10 @@ retrofit once data and code depend on its absence.
       revoked from the app role; shared data the app reads (catalogs, plans) gets a read-only
       policy and no write path.
 - [ ] Anything that must reach another user's rows is a `SECURITY DEFINER` function doing one narrow
-      thing, taking the user from the session setting, with `REVOKE ALL ... FROM PUBLIC`,
-      `GRANT EXECUTE` to the app role only, and a pinned `SET search_path`
-      ([client-trust.md](client-trust.md)).
+      thing, taking the user from the session setting (or the verified identity when clients reach
+      the database directly), with `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE` to the app role
+      only, and `SET search_path = pg_catalog, pg_temp` with schema-qualified names, or `public,
+      pg_temp` once no untrusted role can create in `public` ([client-trust.md](client-trust.md)).
 - [ ] Sensitive fields (role, balance, plan, payment status) are written only by server code, never
       by a policy that lets the user update their row freely.
 
@@ -37,11 +38,12 @@ policies use `auth.uid()`, and the `service_role` key stays on the server.
       ([race-conditions.md](race-conditions.md)).
 - [ ] No state that must hold across requests in process memory; assume the web and workers run
       as several copies.
-- [ ] Start-up work (seeding, migrations, config rows) is safe to run twice at once: the blocking
-      advisory lock (`pg_advisory_lock`, not try-and-skip) or `ON CONFLICT`.
+- [ ] Migrations run in the migrator before any copy serves, under the blocking
+      `pg_advisory_lock` (not try-and-skip); seed and config rows written at start-up use
+      `ON CONFLICT` ([race-conditions.md](race-conditions.md)).
 - [ ] Long or retried work runs as jobs that carry IDs only and are idempotent.
-- [ ] Webhooks follow [idempotency.md](idempotency.md) from the first one: raw-body signature, a
-      processed-events table.
+- [ ] Webhooks and charging endpoints follow [idempotency.md](idempotency.md) from the first one:
+      raw-body signature, an operation record unique on its key, with a lease for external effects.
 
 ## Secrets
 

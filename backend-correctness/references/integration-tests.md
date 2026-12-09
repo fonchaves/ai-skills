@@ -36,8 +36,8 @@ after its sentence. Cover:
 - **A separate test database**, never a shared dev or production one. Postgres in Docker or a local
   instance, migrated by the same migrations as production, reset between tests by truncating. A
   transaction rolled back per test is faster but puts every request on one connection, which
-  serializes concurrent requests and hides races. Row-level
-  security tests run only against a real database with the real roles, never production.
+  serializes concurrent requests and hides races. Row-level security tests run only against a
+  real database with the real roles, never production.
 - **Connect as the app connects.** If production queries run as a restricted role under RLS, the
   tests do too; tests as the owner role pass while the policies are broken.
 - **One command runs everything** (`npm test`, `bun test`), including setup of the test database,

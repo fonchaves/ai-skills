@@ -13,8 +13,10 @@ the guarantee holds across requests, processes and copies of the app.
 
 1. **Unique constraint.** "At most one X per Y" (one redemption per user and coupon, one
    subscription per account, one processed event per `(provider, event_id)`) is a unique index.
-   Insert with `ON CONFLICT DO NOTHING` (`.onConflictDoNothing()` in Drizzle) and treat an empty
-   `RETURNING` as "already done".
+   Insert with `ON CONFLICT DO NOTHING RETURNING` (`.onConflictDoNothing().returning()` in
+   Drizzle). An empty `RETURNING` means "already done" only when the effect is database-only and
+   commits with the insert; with an external effect, read the row's state (see "The operation
+   record" in [idempotency.md](idempotency.md)).
 2. **Atomic conditional update.** "Take one if any are left" is one statement:
    `UPDATE coupons SET uses = uses + 1 WHERE id = $1 AND uses < max_uses RETURNING id`. Zero rows
    affected means the limit was reached; answer with the business error, don't retry blindly. A
@@ -42,20 +44,24 @@ or the lock serializes them.
   write. Real case: a webhook handler searched GitHub issues for the note's ID before creating the
   issue; a redelivery seconds later didn't find the first issue yet and created a second. Fix: an
   atomic claim (a row with a unique key, or an exclusive file create such as `open(path, "x")`)
-  with a state, so a crash between the claim and the call isn't lost; see "Side effects outside
-  the database" in [idempotency.md](idempotency.md).
+  with a state and a lease, so a crash between the claim and the call isn't lost; see "The
+  operation record" in [idempotency.md](idempotency.md).
 
 ## Several copies of a process
 
 Assume the web and any worker may each run as several copies. State that must hold across requests
-lives in the database, never in a module-level variable. Work that runs at start-up (seeding,
-migrations, writing a config row) must be safe to run twice at once: take the blocking Postgres
-advisory lock (`pg_advisory_lock`), or make the write tolerate the race (`ON CONFLICT`).
-**A copy serves before migrations finish**: it took `pg_try_advisory_lock`, failed and skipped.
-Required work blocks on the lock (or waits for a durable completion marker before serving);
-try-lock-and-skip is only for optional or idempotent background work. If the end-to-end setup can
-start two copies of the web (an env var such as `E2E_WEB_COPIES=2`), run it after touching shared
-state.
+lives in the database, never in a module-level variable.
+
+- **Migrations** run in one place, the migrator, before any copy serves, under the blocking
+  advisory lock (`pg_advisory_lock`) if the migrator doesn't take one itself. No copy serves until
+  they finished. `ON CONFLICT` is never the answer for schema changes.
+- **Data written at start-up** (seed rows, config rows) uses `ON CONFLICT` so two copies can write
+  it at once, or runs under the same blocking lock.
+- **A copy serves before required work finished**: it took `pg_try_advisory_lock`, failed and
+  skipped. Try-lock-and-skip is only for optional or idempotent background work.
+
+If the end-to-end setup can start two copies of the web (an env var such as `E2E_WEB_COPIES=2`),
+run it after touching shared state.
 
 ## Existing data
 
