@@ -39,8 +39,9 @@ policies use `auth.uid()`, and the `service_role` key stays on the server.
 - [ ] No state that must hold across requests in process memory; assume the web and workers run
       as several copies.
 - [ ] Migrations run in the migrator before any copy serves, under the blocking
-      `pg_advisory_lock` (not try-and-skip); seed and config rows written at start-up use
-      `ON CONFLICT` ([race-conditions.md](race-conditions.md)).
+      `pg_advisory_lock` (not try-and-skip); seed and config rows written at start-up are
+      idempotent writes (`ON CONFLICT (<key>)`), since a lock alone lets the second copy write
+      again ([race-conditions.md](race-conditions.md)).
 - [ ] Long or retried work runs as jobs that carry IDs only and are idempotent.
 - [ ] Webhooks and charging endpoints follow [idempotency.md](idempotency.md) from the first one:
       raw-body signature, an operation record unique on its key, with a lease for external effects.

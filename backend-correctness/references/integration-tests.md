@@ -43,9 +43,13 @@ after its sentence. Cover:
 - **One command runs everything** (`npm test`, `bun test`), including setup of the test database,
   so every agent and CI run the same thing.
 - **Never delete, skip or weaken a test to make it pass**: no removed assertions, loosened
-  expectations, `.skip`, `.only`, or a new mock of the database or the rule. A test that fails
-  because the code has a real bug stays failing, and the bug goes on the bug list (or a follow-up
-  issue) with the test as its reproduction.
+  expectations, `.skip`, `.only`, or a new mock of the database or the rule.
+- **A test that fails on a real bug**: if the change needs the fix, fix the code. If the bug is
+  outside the change, don't commit the failing test with it: open a follow-up issue with the bug
+  and the test that reproduces it, which lands with the fix. Merge gates require green checks, so a
+  red test blocks an unrelated change; carried with its bug, the test keeps its value. An existing
+  test failing on the main branch for a pre-existing bug is never skipped: stop and ask the owner,
+  who decides on a prerequisite fix.
 - **A test that looks wrong**: stop and ask, or report it. Changing a test's expectation is changing
   the specified behaviour, which isn't the implementer's call.
 
@@ -67,6 +71,7 @@ describe("POST /api/webhooks/payments", () => {
   it("when a paid event arrives, then the subscription becomes active", async () => { /* ... */ });
   it("when the same paid event arrives twice, then one subscription exists", async () => { /* ... */ });
   it("when the same paid event arrives twice at once, then one subscription exists", async () => {
+    // Database-only effect: the second delivery waits for the first commit, then finds it done.
     const event = signedEvent("invoice.paid", { id: "evt_1" });
     const responses = await Promise.all([post(event), post(event)]);
     expect(responses.map((r) => r.status)).toEqual([200, 200]);

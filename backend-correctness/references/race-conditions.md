@@ -13,8 +13,9 @@ the guarantee holds across requests, processes and copies of the app.
 
 1. **Unique constraint.** "At most one X per Y" (one redemption per user and coupon, one
    subscription per account, one processed event per `(provider, event_id)`) is a unique index.
-   Insert with `ON CONFLICT DO NOTHING RETURNING` (`.onConflictDoNothing().returning()` in
-   Drizzle). An empty `RETURNING` means "already done" only when the effect is database-only and
+   Insert with `ON CONFLICT (<key columns>) DO NOTHING RETURNING`
+   (`.onConflictDoNothing({ target: [...] }).returning()` in Drizzle); an untargeted one also
+   swallows another unique index's violation. An empty `RETURNING` means "already done" only when the effect is database-only and
    commits with the insert; with an external effect, read the row's state (see "The operation
    record" in [idempotency.md](idempotency.md)).
 2. **Atomic conditional update.** "Take one if any are left" is one statement:
@@ -43,9 +44,10 @@ or the lock serializes them.
   (a search API, a replica, a cache) before acting still duplicates, because the index lags the
   write. Real case: a webhook handler searched GitHub issues for the note's ID before creating the
   issue; a redelivery seconds later didn't find the first issue yet and created a second. Fix: an
-  atomic claim (a row with a unique key, or an exclusive file create such as `open(path, "x")`)
-  with a state and a lease, so a crash between the claim and the call isn't lost; see "The
-  operation record" in [idempotency.md](idempotency.md).
+  atomic claim with a state and a lease, so a crash between the claim and the call isn't lost; see
+  "The operation record" in [idempotency.md](idempotency.md). The claim is a database unique key;
+  an exclusive file create (`open(path, "x")`) claims only on one host, so it fits a local script,
+  never several copies.
 
 ## Several copies of a process
 
@@ -55,8 +57,9 @@ lives in the database, never in a module-level variable.
 - **Migrations** run in one place, the migrator, before any copy serves, under the blocking
   advisory lock (`pg_advisory_lock`) if the migrator doesn't take one itself. No copy serves until
   they finished. `ON CONFLICT` is never the answer for schema changes.
-- **Data written at start-up** (seed rows, config rows) uses `ON CONFLICT` so two copies can write
-  it at once, or runs under the same blocking lock.
+- **Data written at start-up** (seed rows, config rows) is itself idempotent: `ON CONFLICT
+  (<key>) DO NOTHING` or `DO UPDATE`, or an existence check inside the lock. A lock alone only
+  serializes the copies, and the second one writes again.
 - **A copy serves before required work finished**: it took `pg_try_advisory_lock`, failed and
   skipped. Try-lock-and-skip is only for optional or idempotent background work.
 

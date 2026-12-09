@@ -40,7 +40,8 @@ so.
 **Idempotency**
 - Webhook signature verification on the raw body; a processed-events table unique on
   `(provider, event_id)`; handling of out-of-order events; slow handlers.
-- External effects recorded `pending` then `done` with a lease, not marked done before the call.
+- External effects recorded `pending` then `done` with a lease, not marked done before the call;
+  webhooks that answer 2xx on a `pending` event with no sweeper or job to retry it.
 - Idempotency keys on outgoing charge or create calls, and whether they're reused on retry.
 - Own endpoints that create orders or payments require an `Idempotency-Key` and claim it before the
   side effect; personal data used as a key.

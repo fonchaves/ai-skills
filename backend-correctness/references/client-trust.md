@@ -70,8 +70,9 @@ barrier.
   `pg_temp` last**: otherwise a caller creates an object the function resolves by name, and it runs
   with the owner's rights. Safest is `SET search_path = pg_catalog, pg_temp` with every name
   schema-qualified. `SET search_path = public, pg_temp` is safe only while no untrusted role can
-  create in `public` (Postgres 15's default; on older versions, `REVOKE CREATE ON SCHEMA public
-  FROM PUBLIC` and from the app role). Check: `has_schema_privilege('<app role>', 'public',
+  create in `public`. That is Postgres 15's default, but not on older versions or on databases
+  upgraded from 14 or earlier, which keep the old grant; there, `REVOKE CREATE ON SCHEMA public
+  FROM PUBLIC` and from the app role. The real test: `has_schema_privilege('<app role>', 'public',
   'CREATE')` is false.
 - **Sensitive fields** (role, balance, payment status, plan) change only through the server or such
   a function, never through a policy that lets the user update their own row freely.
@@ -88,8 +89,8 @@ allows in plain language: who can select, insert, update and delete which rows. 
 - **`USING (true)` or `WITH CHECK (true)` on a user-owned table or on a write command**: everyone
   gets every row. A `FOR SELECT USING (true)` on a deliberately shared, non-sensitive table (see
   above) is fine.
-- **No comparison with the current user** (`app.user_id`, `auth.uid()`): the policy filters nothing
-  that matters.
+- **No comparison with the current user** (`app.user_id`, `auth.uid()`) on a user-owned table: the
+  policy does not isolate users. Shared read-only and internal deny-all tables are covered above.
 - **A `WITH CHECK` broader than `USING`** on an `UPDATE` or `ALL` policy, or one that doesn't
   constrain `user_id`: the user can move their row to another `user_id`. A policy with no
   `WITH CHECK` is not this hole: Postgres then applies `USING` to the new row too.

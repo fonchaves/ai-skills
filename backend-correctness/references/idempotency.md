@@ -8,8 +8,10 @@ customer emailed twice, credits added twice, two subscriptions, two charges.
 ## The operation record
 
 Every repeatable operation is claimed with a row unique on its key (`(provider, event_id)` for a
-webhook, `(user, operation, key)` for an endpoint), inserted with `ON CONFLICT DO NOTHING
-RETURNING`. Looking the key up first and inserting after lets two concurrent first requests both
+webhook, `(user, operation, key)` for an endpoint), inserted with `ON CONFLICT (<key columns>) DO
+NOTHING RETURNING` (Drizzle: `.onConflictDoNothing({ target: [...] }).returning()`). Name the
+target: an untargeted one also swallows another unique index's violation, which then reads as a
+duplicate. Looking the key up first and inserting after lets two concurrent first requests both
 miss. What the claim protects depends on where the effect lands.
 
 - **Effects in the database**: the claim and the business writes commit in one transaction. A
@@ -17,16 +19,23 @@ miss. What the claim protects depends on where the effect lands.
 - **External effects** (a provider charge, an email, creating a GitHub issue): a claim committed
   before the call loses the effect if the process dies in between, because every retry sees the
   claim and skips. So the row carries a state and a lease: the claiming insert writes `state =
-  'pending'`, `lease_until = now() + <lease>` (longer than the slowest call) and `attempt = 1`,
-  together with any business writes. The holder makes the call with the provider's idempotency key,
-  then sets `state = 'done'` and the result (charge ID, issue URL) `WHERE attempt = <its attempt>`,
-  so a holder that lost its lease can't overwrite.
+  'pending'`, `lease_until = now() + <lease>` (longer than the slowest call), `attempt = 1` and what
+  the call needs (payload, the provider's idempotency key), together with the local writes. The
+  holder calls, then completes with `UPDATE ... SET state = 'done', result = ... WHERE <key> AND
+  state = 'pending' AND attempt = <its attempt>`; local writes that depend on the result commit in
+  that transaction only if it affected one row. Zero rows means the holder lost its lease: it
+  writes nothing, and the provider's idempotency key turns its call into a repeat, not a second
+  effect. A holder whose call
+  fails ends its lease (`lease_until = now()`) so the next attempt takes over at once.
 - **A conflict on an external operation** reads the row. `done`: return the stored result.
   `pending` with a live lease: someone holds it, so don't call. `pending` with an expired lease (the
   holder crashed): take it over with `UPDATE ... SET lease_until = now() + <lease>, attempt =
   attempt + 1 WHERE <key> AND state = 'pending' AND (lease_until IS NULL OR lease_until < now())
-  RETURNING attempt`; zero rows means another retrier won. Only the lease holder calls. A sweeper
-  that retries stale rows uses the same `UPDATE`.
+  RETURNING attempt`; zero rows means another retrier won. A takeover resumes only the external
+  call, from what the row persisted; the local writes committed with the claim never run again.
+- **Someone must retry an expired `pending`**: a sweeper (or a job queue) that takes stale rows
+  over with the same `UPDATE`, or the caller's own retry. Without a sweeper, any answer but `done`
+  must make the caller retry (see the webhook and endpoint sections).
 
 Writing the intent in the transaction and sending it afterwards is the transactional outbox pattern.
 
@@ -47,19 +56,23 @@ already do this?" search against an index that lags (a search API, a replica) is
    verifier. An unverified webhook is an open endpoint that grants whatever it handles.
 2. **Claim the event first**, in a `processed_events` table unique on `(provider, event_id)` (or one
    table per provider): IDs from two providers can collide, and one would swallow the other. A
-   conflict follows the operation record above: done, held, or taken over after an expired lease.
-   Answer 2xx in every case: the durable row owns the retry, and a redelivery adds nothing.
+   conflict follows the operation record above. Answer 2xx only when the event is `done`, or when a
+   sweeper or job retries expired `pending` rows (the durable row then owns the retry). Without
+   one, a held `pending`, a lost takeover or a failed call answers a retryable 409 or 503, so the
+   provider redelivers after the lease expires: a 2xx tells it to stop, and a crashed holder's
+   event is lost.
 3. **Don't rely on arrival order.** `subscription.updated` can arrive before `created`. When the
    handler needs current state, fetch the object from the provider's API instead of applying the
    event's snapshot on top of local state.
-4. **Answer 2xx fast.** Providers time out and redeliver slow handlers. If the project already has
-   a job queue, move the heavy work to a job, but record the event and the job (or an outbox row)
-   in the same transaction, and dispatch after commit from that row; with a Postgres-backed queue
-   the job insert itself joins the transaction. **A webhook lost after a 2xx**: the event claim
-   committed, the handler answered and crashed before enqueueing, and the redelivery was discarded
-   as a duplicate. Don't add a queue only for this.
-5. **Answer 2xx to duplicates and events you ignore.** A 4xx or 5xx makes the provider retry, and
-   some disable an endpoint after repeated failures.
+4. **Answer fast.** Providers time out and redeliver slow handlers. If the project already has a
+   job queue, move the heavy work to a job, recording the event and the job (or an outbox row) in
+   the same transaction and dispatching after commit from that row; with a Postgres-backed queue
+   the job insert itself joins the transaction. The job then owns the retry, so 2xx after commit is
+   safe. **A webhook lost after a 2xx**: the event claim committed, the handler answered and
+   crashed before enqueueing, and the redelivery was discarded as a duplicate. Don't add a queue
+   only for this.
+5. **Answer 2xx to duplicates of a `done` event and to events you ignore.** A 4xx or 5xx makes the
+   provider retry, and some disable an endpoint after repeated failures.
 
 ## Outgoing calls that charge or create
 
@@ -75,8 +88,9 @@ retry can't charge twice. Don't generate a missing key on the server: a key made
 differs on every retry and deduplicates nothing. Claim `(user, operation, key)` with a hash of the
 request body, as the operation record above. A conflict with a different body hash is a 422.
 Otherwise: `done` returns the stored response; `pending` with a live lease answers 409 (retry
-later); `pending` with an expired lease is taken over and run by this request, or a key whose first
-request crashed would answer 409 forever.
+later); `pending` with an expired lease is taken over by this request, which resumes the external
+call, or a key whose first request crashed would answer 409 forever. A takeover that returns zero
+rows re-reads the row: `done` returns the stored response, anything else 409.
 
 ## Keys
 
@@ -94,6 +108,7 @@ random UUIDs, or IDs of your own records.
   other gets 409 or the same response.
 - When the same key arrives with a different body, then the answer is 422.
 - When a pending operation's lease expired, then exactly one retry runs it.
+- When a delivery finds its event `pending` and no sweeper runs, then it answers 409 or 503.
 
 Fake only the provider (its signature with a test secret, its API responses); the handler, the
 database and the `processed_events` table are real.

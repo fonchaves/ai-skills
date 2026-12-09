@@ -39,8 +39,11 @@ Source: adapted from Mano Deyvin, "Fundamentos de Engenharia de Software para Vi
   twice, sequentially and concurrently. Without the test, the next refactor reopens the hole.
 - **Tests stay honest.** Never delete, skip or weaken a test (removed assertions, loosened
   expectations, `.skip`/`.only`, a mock of the database or of the rule under test) to make checks
-  pass. A test that fails because of a real bug stays failing and goes on the bug list. A green run
-  bought this way hides the very bug the test was written for.
+  pass: a green run bought this way hides the very bug the test was written for. A test that fails
+  on a real bug the change needs fixed gets the code fixed. A bug outside the change leaves with
+  its reproducing test in a follow-up issue rather than as a red test in an unrelated change, which
+  merge gates would block. An existing test failing for a pre-existing bug is never skipped: stop
+  and ask the owner.
 - **Never destroy data or protections to make something work.** Existing duplicates that block a
   new constraint are reported with a cleanup proposal, not deleted. A policy, constraint or check
   is never disabled to get past an error; the error is the finding.
