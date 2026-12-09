@@ -47,10 +47,9 @@ repository, ai-memory or the conversation. Once the owner agrees, open the issue
 already taken and, when the next paragraph asks for them, the behaviour sentences; no plan (the pull
 request says how). When an investigation turns into a fix, the issue starts there and names what the
 investigation found. An issue that arrived labeled `bot` swaps `bot` for `bot:working` at once,
-unless it needs behaviour sentences (next paragraph): then it swaps `bot` for `bot:blocked`, and
-`bot:blocked` for `bot:working` only once the owner confirms them, so no worker starts on
-unconfirmed behaviour. Every label change here is a swap: an issue that keeps `bot` is picked up
-again by the scheduled check.
+unless it needs behaviour sentences (next paragraph), which put it in `bot:blocked` until the owner
+confirms them, so no worker starts on unconfirmed behaviour. Every label change is a swap: an issue
+that keeps `bot` is picked up again by the scheduled check.
 
 A change that is critical because of how it behaves (credits or other limited resources,
 authentication and access, deletion or export of personal data, webhooks) also carries 3 to 6
@@ -63,9 +62,15 @@ Pilho would call it critical. Never more than six: a long list gets approved wit
 
 - From a chat request, the sentences go in the restatement, and the owner's agreement or correction
   to it confirms them: no extra question.
-- An issue that arrived labeled `bot` has no restatement: send the sentences to your Home Chat
-  (section 6's handoff), swap `bot` for `bot:blocked`, and once the owner confirms or corrects
-  them, swap `bot:blocked` for `bot:working` and start.
+- A request with no chat restatement (an issue labeled `bot`, a GitHub comment mentioning
+  `@orca-bots`): send the sentences to your Home Chat (section 6's handoff), and swap the issue's
+  `bot*` label for `bot:blocked`, or add `bot:blocked` if it has none.
+
+Leaving `bot:blocked`, once the owner confirms the sentences or answers, follows section 2: with no
+other issue in `bot:working`, swap `bot:blocked` for `bot:working` and start. Otherwise record the
+confirmed sentences (or the answer) in the issue body, saying they are confirmed so the issue isn't
+blocked again, and swap `bot:blocked` for `bot` to queue it. Starting straight away would put two
+changes in `bot:working` at once.
 
 The confirmed sentences go into the issue body and into the worker's task (section 4).
 
@@ -82,7 +87,8 @@ If part of the issue needs deep reasoning (hard debugging, security, migrations,
 give that part to an Antigravity worker on `--model gemini-4-neon --effort high`, and to a Claude
 worker (`--model opus --effort high`) only after that fell short on it. If the whole issue needs
 the owner's decisions, don't start it: tell the owner in your Home Chat (section 6) why, swap
-whatever `bot*` label the issue has for `bot:blocked`, and go on there once they answer.
+whatever `bot*` label the issue has for `bot:blocked`, and once they answer, leave `bot:blocked` as
+section 3 says.
 
 ## 4. Do the work
 
@@ -120,8 +126,13 @@ told what a green check may not cost:
 - Never delete, skip or weaken a test to make the checks pass: no removed assertions, loosened
   expectations, `.skip` or `.only`, and no mock of the database or of the rule under test. Each of
   these turns the test's failure into a hidden bug.
-- A test that fails because of a real bug stays failing; the worker reports it, and you open a
-  follow-up issue for it (or keep it in the pull request if the change needs the fix).
+- A test that fails because of a real bug: if the change needs the fix, the worker fixes the code
+  in this pull request. If the bug is outside the change, the failing test isn't committed here:
+  the worker reports it, and you open a follow-up issue with the bug and the test that reproduces
+  it, which lands with the fix. Pilho and `bot-ship.sh` require green checks, so a red test would
+  block an unrelated pull request, and carried with its bug the test keeps its value. An existing
+  test that fails on `main` for a pre-existing bug is never skipped: stop and ask the owner in your
+  Home Chat, who decides on a prerequisite fix.
 - A refactor changes no behaviour: the worker lists the bugs it finds instead of fixing them, so the
   move stays reviewable and each fix gets its own change.
 - A change that touches a limited resource (credits, balances, quotas, stock, seats, invitations),
@@ -164,7 +175,8 @@ yet".
 A worker that fixes a round's findings doesn't know these rules unless its task says them. Put them
 in every such task: the round number, which findings it fixes and which it leaves for a follow-up
 issue (you open those), that it answers and resolves every thread, and the test rules of section 4
-(a fix that makes a failing check pass by weakening a test is a new finding, not a fix). Without
+(a fix that makes a failing check pass by weakening a test is a new finding, not a fix; a finding
+that exposes a bug outside the change goes to a follow-up issue with its reproducing test). Without
 them a worker fixes every finding, round after round. Launch a **fresh** Antigravity worker
 (`gemini-4-hydrogen`, unless the finding touches a critical path) for each review round in the
 existing worktree rather than reusing a long implementation session: reusing one session across
