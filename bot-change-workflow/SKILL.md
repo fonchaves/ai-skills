@@ -51,6 +51,9 @@ unless it needs behaviour sentences (next paragraph), which put it in `bot:block
 confirms them, so no worker starts on unconfirmed behaviour. Every label change is a swap: an issue
 that keeps `bot` is picked up again by the scheduled check.
 
+Chain consecutive `orca bot item` commands (`set`, `comment`, `add`, `link`) and label swaps with `&&`
+in one shell call. Each separate call costs a model turn that rereads the whole chat.
+
 A change that is critical because of how it behaves (credits or other limited resources,
 authentication and access, deletion or export of personal data, webhooks) also carries 3 to 6
 behaviour sentences, "when ..., then ...", in the product's words rather than code's. Pick what
@@ -193,9 +196,22 @@ wake).
 
 ## 6. Pilho Reviewer's gate
 
-When the checks pass (or the change touches only files the workflows ignore, such as docs and
-markdown) and Codex has no unresolved finding, ask Pilho Reviewer to clear the pull request in a
-**fresh chat** so Pilho does not accumulate cross-PR history:
+Run `git fetch origin && bot-pr-status.py --repo <owner/repo> --pr <n> --checkout ~/ZDev/<repo>`
+once before asking Pilho, again before asking the owner and once more right before `bot-ship.sh`.
+Read the JSON `status` even on exit 1. On error (exit 2), stop and report it.
+
+Don't rebuild this state with `gh pr view`, `gh pr checks`, `gh api graphql`, `gh run` or `curl`.
+Each call costs a model turn that rereads the whole chat. Fall back to `gh` for PR state only
+if `bot-pr-status.py` is missing on the host.
+
+- `merged`, `closed` or `draft` — stop.
+- `ci_failed` or `codex_findings` — start a fix round (sections 4–5).
+- `needs_rebase` — rebase as in section 7.
+- `ci_pending` or `codex_pending` — follow section 5 and end the turn. `bot-pr-gate.py` wakes you
+  on watched repositories.
+- `ready` (exit 0) — proceed with the step you checked.
+
+Ask Pilho Reviewer to clear the pull request in a **fresh chat** to avoid cross-PR history:
 `orca orchestration send --to bot:"Pilho Reviewer" --chat new --type question`, naming the repository
 and the pull request.
 
@@ -219,20 +235,19 @@ it is ready for their review.
 
 ## 7. Asking, merging and deploying
 
-Before asking, and again right before merging, run `git fetch origin` and check that the pull
-request's last checks ran on top of the current `origin/main`. If `main` moved since (another pull request merged, even while the owner was
-deciding), rebase the branch on `origin/main`, push it with `git push --force-with-lease` (a rebased
-branch is no longer a fast-forward), and wait for the checks on the new head; Codex needn't review
-again unless the rebase changed the diff, and the owner's yes still stands. A merge by rebase
-otherwise lands a combination of commits that no check ever ran, and the merge before it may have
-changed the checks themselves.
+Repeat section 6's check before asking the owner and right before shipping, even if Pilho is skipped.
+Checks must run on the current `origin/main`. Another merge while the owner decides can change the
+checks themselves. Merging by rebase without rerunning them would land an untested combination.
+On `needs_rebase`, rebase on `origin/main`, resolve conflicts, push with `git push --force-with-lease`
+(the rebase rewrites history) and wait for checks on the new head. The owner's yes still stands,
+and Codex needn't review again unless the rebase changed the diff.
 
-Every question about merging also says what the deploy takes along: the merges already on `main`
-that the environment doesn't run yet (AGENTS.md says how to read what it runs). End it with "Posso
-fazer o merge e o deploy?", naming the environment.
+When asking to merge, list the undeployed commits on `main` from `deploy_takes_along`. If it's
+`null` or the script is missing, use AGENTS.md's method to identify the deployed build and list
+the commits since it. Name the environment and end with "Posso fazer o merge e o deploy?".
 
-On the owner's explicit yes for that pull request, run `bot-ship.sh` as a single foreground command
-(never a `sleep` loop and never a background deploy task that wakes the chat again):
+With the owner's explicit yes for that pull request and a fresh `ready`, run `bot-ship.sh` as one
+foreground command (no `sleep` loop or background deploy task that wakes the chat again):
 
 ```sh
 bot-ship.sh --repo <owner/repo> --pr <n> --branch <bot/issue-slug> \
