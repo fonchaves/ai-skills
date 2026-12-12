@@ -13,6 +13,7 @@ same folder works in Claude Code, OpenAI Codex, Google Antigravity and any other
 | [brainstorm-gaps](brainstorm-gaps/SKILL.md) | Stress-tests an idea, project or plan to surface what you aren't seeing: unstated assumptions, failure modes, dismissed alternatives, hidden costs. Asks short rounds of ranked questions, each with a recommended answer and the cheapest way to check it, and stops early. Writes no files. | Nothing. Loads only when you name it or ask for blind spots. |
 | [bot-change-workflow](bot-change-workflow/SKILL.md) | The owner's workflow for an Orca bot on the devbox server: from a request in its chat (or an issue or GitHub mention) to an issue, a pull request, Codex's review rounds, the Pilho Reviewer gate, the owner's yes, the merge, the deploy and the clean-up. Project specifics come from each repository's `AGENTS.md`. | Orca bots on the devbox server, `gh` signed in, Codex reviewing pull requests on GitHub. |
 | [backend-correctness](backend-correctness/SKILL.md) | Keeps server code correct under concurrency, retries and hostile clients: race conditions on limited resources fixed in the database, idempotent webhooks and payment calls, server-side prices and permissions, secrets kept off the browser, row-level security as a second barrier, behaviour-preserving refactors, and integration tests against a real test database. Also runs a read-only backend audit and a new-project checklist. | Nothing. Examples assume Postgres with Drizzle, Next.js and Vitest or `bun test`. |
+| [spotnote-setup](spotnote-setup/SKILL.md) | Sets up Spotnote for one beta or lab instance and diagnoses a missing widget or notes that never become GitHub issues. | A Spotnote host app, Docker, Coolify, the project’s Orca bot on devbox and the owner for secret entry and user enablement. |
 | [release-notes](release-notes/SKILL.md) | Picks the Conventional Commits type that decides a change's semver bump, and writes the release note users read, in each of the project's languages, as a per-change file that a script gathers at release. Reads the project's releasing guide, and can set one up with release-please. | A project whose releases a tool such as release-please numbers from commit types. |
 
 ## Installation
@@ -45,8 +46,8 @@ Start a new agent session after installing. Agents read the skill list when a se
 Orca bots don't read the user-wide folders: Orca links into each bot's session the skills it
 finds in the `.agents/skills/` (or `.claude/skills/`) folder of the projects set as the bot's
 skill sources. `.agents/skills/` here holds links to the skills meant for the owner's bots
-(`bot-change-workflow`, `release-notes`, `backend-correctness`), so adding this repository as a
-bot's skill source in Orca gives it those three.
+(`bot-change-workflow`, `release-notes`, `backend-correctness`, `spotnote-setup`). Add this repository
+as a bot's skill source in Orca to give it all four.
 
 You don't need to name a skill when you ask for something. The agent reads each skill's
 `description` and loads the skill when the request matches it. For example, with the Penpot MCP
