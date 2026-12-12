@@ -57,13 +57,17 @@ orca-ide automations list --json |
 orca-ide webhooks list --bot "$bot" --json |
   jq '.result.hooks[] | select(.automationName | startswith("Spotnote")) |
       {automationId,automationName,state,filters,lastCall:(.lastCall | if . then {at,state} else null end)}'
-sed -n '/^ALLOWED_REPOS = {/,/^}/p; /schemaVersion/p' "$HOME/.local/bin/spotnote-to-issue.py"
+sed -n '/^ALLOWED_REPOS = {/,/^}/p' "$HOME/.local/bin/spotnote-to-issue.py"
+grep -n schemaVersion ~/.local/bin/spotnote-to-issue.py
 ```
 
-Compare the installed script's `ALLOWED_REPOS` mapping and version guard with
-[devbox PR #28](https://github.com/fonchaves/devbox/pull/28) and the host's installed
-[Spotnote payload contract](https://github.com/fonchaves/spotnote/blob/main/docs/payload.md).
-The PR maps `fonchaves/cvone` to `Cvonico Ops` and `fonchaves/mindflok` to `Mindico Ops`.
+Confirm the installed guard accepts both `"1"` and `"2"` as in
+[devbox PR #29](https://github.com/fonchaves/devbox/pull/29). The
+[Spotnote server](https://github.com/fonchaves/spotnote/blob/main/docs/payload.md)
+forwards v2 even for accepted v1 clients.
+
+Check the installed `ALLOWED_REPOS` mapping.
+[Devbox PR #28](https://github.com/fonchaves/devbox/pull/28) maps `fonchaves/cvone` to `Cvonico Ops` and `fonchaves/mindflok` to `Mindico Ops`.
 For a new project, add the exact approved repository and bot in devbox and deploy the
 converter before relying on it. A missing mapping yields `repo not allowed`.
 

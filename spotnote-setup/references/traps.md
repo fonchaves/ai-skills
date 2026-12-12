@@ -27,12 +27,13 @@
   Check the notes request's HTTP status. A 503 can mean missing webhook configuration or
   unavailable storage, 502 an upstream failure and 504 a timeout. Check runtime settings
   and the hook's last call without opening the payload.
-- **Orca received the call but no issue appeared**: filters, the converter's schema check
-  and its repository allowlist are separate gates. Compare all three with the host's
-  emitted version and repository. The Spotnote v2 server emits v2 even for accepted v1
-  clients. The devbox PR #28 converter ignores v2. Report that incompatibility until
-  the installed converter supports it. Never bypass the converter by reading notes into
-  a prompt.
+- **Orca received the call but no issue appeared**: the converter checks the schema and
+  repository independently of Orca's filters. On devbox as `orca`, run
+  `grep -n schemaVersion ~/.local/bin/spotnote-to-issue.py` to confirm the installed
+  converter accepts v2. If it still rejects v2,
+  [devbox PR #29](https://github.com/fonchaves/devbox/pull/29) has yet to merge or
+  the server has yet to sync the fix. Check the merge and sync status, then verify the
+  repository against both the filter and the allowlist. Never put note text in a prompt.
 - **A retry stays pending**: the converter claims each note ID per repository before
   creating an issue. A failed or timed-out create may still have succeeded. Check for
   the issue and, if absent after ten minutes, have the owner resend the same note ID.

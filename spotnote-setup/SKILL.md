@@ -27,8 +27,8 @@ missing access cannot be mistaken for missing configuration.
 1. Check which Spotnote variables are set in the running app and worker, without values.
 2. Count enabled users for the effective project in this instance's SQLite database.
 3. Check reachability of the Orca host from the app container.
-4. On devbox, check the automation, bot, filters, enabled state, last call and converter
-   compatibility. A received call alone does not prove issue creation.
+4. On devbox, check the automation, bot, filters, enabled state and last call. Confirm
+   the installed converter accepts v2 because Orca can receive a call the converter rejects.
 5. Compare the last successful Coolify deployment with the variable's `updated_at`.
 
 Use [traps](references/traps.md) to interpret failures and check status in the signed-in
@@ -50,4 +50,4 @@ a real issue when delivery works.
    and repeat the runtime checks because saving settings leaves existing containers unchanged.
 5. **Owner** — Sign in as admin on that instance, open `/api/spotnote/admin` and enable
    the intended email. Reload as that user and verify status and the widget. Report delivery
-   separately from visibility, including any unverified steps or converter blocker.
+   separately from visibility, including any checks still outstanding.
