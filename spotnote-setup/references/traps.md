@@ -30,9 +30,8 @@
 - **Orca received the call but no issue appeared**: the converter checks the schema and
   repository independently of Orca's filters. On devbox as `orca`, run
   `grep -n schemaVersion ~/.local/bin/spotnote-to-issue.py` to confirm the installed
-  converter accepts v2. If it still rejects v2,
-  [devbox PR #29](https://github.com/fonchaves/devbox/pull/29) has yet to merge or
-  the server has yet to sync the fix. Check the merge and sync status, then verify the
+  converter requires `schemaVersion: 2`. Since 0.7.0, `@fonchaves/spotnote` uses only
+  v2. Orca and the converter must reject any other version. Check the
   repository against both the filter and the allowlist. Never put note text in a prompt.
 - **A retry stays pending**: the converter claims each note ID per repository before
   creating an issue. A failed or timed-out create may still have succeeded. Check for

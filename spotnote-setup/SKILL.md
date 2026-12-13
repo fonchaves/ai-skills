@@ -28,7 +28,8 @@ missing access cannot be mistaken for missing configuration.
 2. Count enabled users for the effective project in this instance's SQLite database.
 3. Check reachability of the Orca host from the app container.
 4. On devbox, check the automation, bot, filters, enabled state and last call. Confirm
-   the installed converter accepts v2 because Orca can receive a call the converter rejects.
+   both the webhook filter and the installed converter require `schemaVersion: 2` because
+   they validate the payload independently.
 5. Compare the last successful Coolify deployment with the variable's `updated_at`.
 
 Use [traps](references/traps.md) to interpret failures and check status in the signed-in
