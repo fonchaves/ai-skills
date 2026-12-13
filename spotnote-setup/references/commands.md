@@ -61,10 +61,9 @@ sed -n '/^ALLOWED_REPOS = {/,/^}/p' "$HOME/.local/bin/spotnote-to-issue.py"
 grep -n schemaVersion ~/.local/bin/spotnote-to-issue.py
 ```
 
-Confirm the installed guard accepts both `"1"` and `"2"` as in
-[devbox PR #29](https://github.com/fonchaves/devbox/pull/29). The
-[Spotnote server](https://github.com/fonchaves/spotnote/blob/main/docs/payload.md)
-forwards v2 even for accepted v1 clients.
+Starting with 0.7.0, `@fonchaves/spotnote` sends only `schemaVersion: 2`.
+Keep the field because Orca and the converter both check it. Confirm both reject
+missing or different versions.
 
 Check the installed `ALLOWED_REPOS` mapping.
 [Devbox PR #28](https://github.com/fonchaves/devbox/pull/28) maps `fonchaves/cvone` to `Cvonico Ops` and `fonchaves/mindflok` to `Mindico Ops`.
@@ -141,11 +140,13 @@ repository. Omit `--workspace` because it conflicts with `--bot`.
 ```sh
 orca-ide automations trigger-options --bot "$bot" --json
 orca-ide automations create --bot "$bot" --name "$name" \
-  --on 'webhook.call where="body.schemaVersion in 1,2" where="body.app.repo = <owner/repo>" pick=body.batchId,body.app,body.reporter.userId' \
+  --on 'webhook.call where="body.schemaVersion = 2" where="body.app.repo = <owner/repo>" pick=body.batchId,body.app,body.reporter.userId' \
   --agent antigravity --model gemini-4-hydrogen --runs-in new --results-to chat --prompt "$prompt"
 ```
 
-In the devbox repository add a matching call beside the existing three. The helper
+To retarget an existing automation, use `orca-ide automations edit <id> --on 'webhook.call ...'` with the full trigger above. This preserves the hook ID and key generation, so the URL stays the same.
+
+In the devbox repository add a matching call beside the existing calls. The helper
 edits by exact name and skips absent cards, so it cannot create the automation.
 For example, to keep mindflok's success reporting in lab, use
 
