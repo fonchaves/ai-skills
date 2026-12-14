@@ -87,11 +87,11 @@ posts it on the issue and puts the owner's mention in front of it itself; anythi
 more to read on the phone.
 
 If part of the issue needs deep reasoning (hard debugging, security, migrations, architecture),
-give that part to an Antigravity worker on `--model gemini-4-neon --effort high`, and to a Claude
-worker (`--model opus --effort high`) only after that fell short on it. If the whole issue needs
-the owner's decisions, don't start it: tell the owner in your Home Chat (section 6) why, swap
-whatever `bot*` label the issue has for `bot:blocked`, and once they answer, leave `bot:blocked` as
-section 3 says.
+give that part to an Antigravity worker on `--model gemini-4-neon --effort high`, falling back to
+Codex on a usage limit (section 4) or to a Claude worker (`--model opus --effort high`) only after
+`gemini-4-neon` fell short on it. If the whole issue needs the owner's decisions, don't start it:
+tell the owner in your Home Chat (section 6) why, swap whatever `bot*` label the issue has for
+`bot:blocked`, and once they answer, leave `bot:blocked` as section 3 says.
 
 ## 4. Do the work
 
@@ -117,11 +117,14 @@ one: `--model gemini-4-hydrogen` by default, and `--model gemini-4-neon --effort
 AGENTS.md or Pilho would call critical (authentication, security, migrations and data, credits,
 prompts and evals) or a task Hydrogen fell short on. A Claude worker (`--agent claude --model sonnet`,
 or `opus` with high effort) only after a `gemini-4-neon` worker fell short on that task, and you say
-so in your report. Never Codex, whose quota is kept for review. Review the worker's result
-(its diff and the checks' outcome, not the whole code again) before anything is pushed.
-A report a worker writes to a file stays in its agent's own folders on the server, outside the
-repository, and is lost with the session: carry what later steps need into the issue, a follow-up
-issue or the pull request.
+so in your report. Codex is the reserve: if a worker hits a usage limit, wait when it resets within
+minutes; otherwise (both Gemini models share one quota) relaunch right away on `--agent codex
+--model gpt-6.2-sol` with the task's effort (`--effort xhigh` where that effort is `high`; never
+`gpt-6.3-astra` unless the owner asks, ~4x Sol's price) and say so in your report. If Codex is out
+of quota too, wait for the first reset and tell the owner. Review the worker's result (its diff and
+the checks' outcome, not the whole code again) before anything is pushed. A report a worker writes
+to a file stays in its agent's own folders on the server, outside the repository, and is lost with
+the session: carry what later steps need into the issue, a follow-up issue or the pull request.
 
 Every worker task also carries these test rules, since a worker optimizes for green checks unless
 told what a green check may not cost:
@@ -181,9 +184,9 @@ issue (you open those), that it answers and resolves every thread, and the test 
 (a fix that makes a failing check pass by weakening a test is a new finding, not a fix; a finding
 that exposes a bug outside the change goes to a follow-up issue with its reproducing test). Without
 them a worker fixes every finding, round after round. Launch a **fresh** Antigravity worker
-(`gemini-4-hydrogen`, unless the finding touches a critical path) for each review round in the
-existing worktree rather than reusing a long implementation session: reusing one session across
-rounds bloats worker context to 400k–500k tokens.
+(`gemini-4-hydrogen`, unless the finding touches a critical path; same section 4 Codex fallback on
+a usage limit) for each review round in the existing worktree rather than reusing a long
+implementation session: reusing one session across rounds bloats worker context to 400k–500k tokens.
 
 Don't poll and never run `sleep` loops. On repositories watched by `bot-pr-gate.py` (the Orca-native
 `PR gate` automation, running every 5 minutes: `cvone`, `cvone-website`, `mindflok`, `devbox`), the
