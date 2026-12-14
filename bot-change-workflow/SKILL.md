@@ -122,13 +122,27 @@ minutes; otherwise (both Gemini models share one quota) relaunch right away on `
 --model gpt-6.2-sol` with the task's effort (`--effort xhigh` where that effort is `high`; never
 `gpt-6.3-astra` unless the owner asks, ~4x Sol's price) and say so in your report. If Codex is out
 of quota too, wait for the first reset and tell the owner. Review the worker's result (its diff and
-the checks' outcome, not the whole code again) before anything is pushed. A report a worker writes
-to a file stays in its agent's own folders on the server, outside the repository, and is lost with
-the session: carry what later steps need into the issue, a follow-up issue or the pull request.
+the checks' outcome, not the whole code again) when it reports. A report a worker writes to a file
+stays in its agent's own folders on the server, outside the repository, and is lost with the
+session: carry what later steps need into the issue, a follow-up issue or the pull request.
 
-Every worker task also carries these test rules, since a worker optimizes for green checks unless
-told what a green check may not cost:
+Every worker task carries the lifecycle rules—overriding Orca's built-in orchestration guidance
+("Whoever opens a pull request owns it until it is ready to merge ... watch its checks and reviews,
+fix what fails or is asked, then report" and "send follow-ups on that work to it and never start a
+second worker for the same work")—and the test rules (workers optimize for green checks otherwise):
 
+- **Stop at the deliverable**: the worker opens the pull request or pushes its fix (answering review
+  threads when asked), writes `.orca/progress.md`, reports (`worker_done`) and exits. No watching
+  CI or reviews (no `gh pr checks --watch`, `sleep` loops, schedule timers or `orca automations
+  watch-pr`); the coordinator watches (bots via `bot-pr-gate.py`; other sessions as they already do).
+- **`.orca/progress.md`** (worktree root): at most ~50 lines, rewritten (not appended) each run with
+  `Task` (issue/PR, one line), `Done` (commits and what each changed), `State` (branch, head SHA, PR
+  number, checks and review as last seen), `Open` (what remains, in order), `Tried and failed`
+  (approaches not to repeat, and why) and `Key files and commands`. Before writing, the worker
+  ensures `.orca/` is in `$(git rev-parse --git-common-dir)/info/exclude` (shared across worktrees)
+  so it is never committed or in a pull request; it is deleted with the worktree. The next worker
+  reads it first and checks it against git (head may have moved); you don't read it. Lessons that
+  outlive the task go in the worker's report too; you decide what to keep (`MEMORY.md`, ai-memory).
 - Never delete, skip or weaken a test to make the checks pass: no removed assertions, loosened
   expectations, `.skip` or `.only`, and no mock of the database or of the rule under test. Each of
   these turns the test's failure into a hidden bug.
@@ -178,15 +192,16 @@ an open thread as an unresolved finding even once it is answered, and a gate tha
 pushes the deferred work back into the pull request. Pilho reads the answers and can still say "not
 yet".
 
-A worker that fixes a round's findings doesn't know these rules unless its task says them. Put them
-in every such task: the round number, which findings it fixes and which it leaves for a follow-up
-issue (you open those), that it answers and resolves every thread, and the test rules of section 4
-(a fix that makes a failing check pass by weakening a test is a new finding, not a fix; a finding
-that exposes a bug outside the change goes to a follow-up issue with its reproducing test). Without
-them a worker fixes every finding, round after round. Launch a **fresh** Antigravity worker
-(`gemini-4-hydrogen`, unless the finding touches a critical path; same section 4 Codex fallback on
-a usage limit) for each review round in the existing worktree rather than reusing a long
-implementation session: reusing one session across rounds bloats worker context to 400k–500k tokens.
+A worker fixing a round's findings doesn't know these rules unless its task says them. Put them in
+every such task: the round number, which findings to fix and which to leave for a follow-up issue
+(you open those), that it answers and resolves every thread, and section 4's rules (weakening a test
+to pass a check is a new finding, not a fix; an out-of-scope bug goes to a follow-up issue with its
+reproducing test). Without them a worker fixes every finding, round after round. Launch a **fresh**
+Antigravity worker (`gemini-4-hydrogen`, unless the finding touches a critical path; same section 4
+Codex fallback on a usage limit) in the same worktree for every review round, failed check or
+usage-limit retry—never a follow-up to the finished worker: a long session rereads its whole context
+every turn; a fresh one starts from `.orca/progress.md`. Give that round's goal, say "read
+`.orca/progress.md` first", and leave out what the file already holds.
 
 Don't poll and never run `sleep` loops. On repositories watched by `bot-pr-gate.py` (the Orca-native
 `PR gate` automation, running every 5 minutes: `cvone`, `cvone-website`, `mindflok`, `devbox`), the
