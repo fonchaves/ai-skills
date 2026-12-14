@@ -134,7 +134,8 @@ second worker for the same work")—and the test rules (workers optimize for gre
 - **Stop at the deliverable**: the worker commits its work (pushing, opening the pull request or
   answering review threads only when its task says so), writes `.orca/progress.md`, reports
   (`worker_done`) and exits. No watching CI or reviews (no `gh pr checks --watch`, `sleep` loops,
-  schedule timers or `orca automations watch-pr`); the coordinator watches (bots via `bot-pr-gate.py`; other sessions as they already do).
+  schedule timers or `orca automations watch-pr`); the coordinator watches (bots via
+  `bot-pr-gate.py`; other sessions as they already do).
 - **`.orca/progress.md`** (worktree root): at most ~50 lines, rewritten (not appended) each run with
   `Task` (issue/PR, one line), `Done` (commits and what each changed), `State` (branch, head SHA, PR
   number, checks and review as last seen), `Open` (what remains, in order), `Tried and failed`
