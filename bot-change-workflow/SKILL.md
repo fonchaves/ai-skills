@@ -122,19 +122,19 @@ minutes; otherwise (both Gemini models share one quota) relaunch right away on `
 --model gpt-6.2-sol` with the task's effort (`--effort xhigh` where that effort is `high`; never
 `gpt-6.3-astra` unless the owner asks, ~4x Sol's price) and say so in your report. If Codex is out
 of quota too, wait for the first reset and tell the owner. Review the worker's result (its diff and
-the checks' outcome, not the whole code again) when it reports. A report a worker writes to a file
-stays in its agent's own folders on the server, outside the repository, and is lost with the
-session: carry what later steps need into the issue, a follow-up issue or the pull request.
+the checks' outcome, not the whole code again) before anything is pushed. A report a worker writes
+to a file stays in its agent's own folders on the server, outside the repository, and is lost with
+the session: carry what later steps need into the issue, a follow-up issue or the pull request.
 
 Every worker task carries the lifecycle rules—overriding Orca's built-in orchestration guidance
 ("Whoever opens a pull request owns it until it is ready to merge ... watch its checks and reviews,
 fix what fails or is asked, then report" and "send follow-ups on that work to it and never start a
 second worker for the same work")—and the test rules (workers optimize for green checks otherwise):
 
-- **Stop at the deliverable**: the worker opens the pull request or pushes its fix (answering review
-  threads when asked), writes `.orca/progress.md`, reports (`worker_done`) and exits. No watching
-  CI or reviews (no `gh pr checks --watch`, `sleep` loops, schedule timers or `orca automations
-  watch-pr`); the coordinator watches (bots via `bot-pr-gate.py`; other sessions as they already do).
+- **Stop at the deliverable**: the worker commits its work (pushing, opening the pull request or
+  answering review threads only when its task says so), writes `.orca/progress.md`, reports
+  (`worker_done`) and exits. No watching CI or reviews (no `gh pr checks --watch`, `sleep` loops,
+  schedule timers or `orca automations watch-pr`); the coordinator watches (bots via `bot-pr-gate.py`; other sessions as they already do).
 - **`.orca/progress.md`** (worktree root): at most ~50 lines, rewritten (not appended) each run with
   `Task` (issue/PR, one line), `Done` (commits and what each changed), `State` (branch, head SHA, PR
   number, checks and review as last seen), `Open` (what remains, in order), `Tried and failed`
