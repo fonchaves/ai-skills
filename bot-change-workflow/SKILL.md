@@ -230,6 +230,15 @@ if `bot-pr-status.py` is missing on the host.
   on watched repositories.
 - `ready` (exit 0) — proceed with the step you checked.
 
+Release pull requests (opened by `release-please`) use the same `bot-pr-status.py` call instead of
+manual `gh` checks, because it reads checks, `behind_main`, `mergeable`, unresolved threads and
+`deploy_takes_along` in one turn. `bot-pr-gate.py` ignores branches without a bot prefix, and
+`evaluate_codex` leaves a release pull request at `codex_pending` when Codex skips it, fails or
+reviewed an earlier commit; when `status` is `codex_pending` with `checks.state` `passed`,
+`behind_main` `0`, `mergeable` `MERGEABLE` and `codex.unresolved` `0`, treat it as `ready` for the
+step you checked (still act on `ci_failed`, `ci_pending`, `needs_rebase` or `codex_findings`, and
+the owner's explicit yes is still required).
+
 Ask Pilho Reviewer to clear the pull request in a **fresh chat** to avoid cross-PR history:
 `orca orchestration send --to bot:"Pilho Reviewer" --chat new --type question`, naming the repository
 and the pull request.
@@ -291,7 +300,15 @@ bot-ship.sh --repo <owner/repo> --pr <n> --branch <bot/issue-slug> \
 5. Cleans up the issue's `bot:*` labels, removes the worktree, deletes any leftover remote/local bot
    branch, and marks the Orca item done, returning a one-line JSON summary.
 
-A yes covers only the pull request it answers.
+A yes covers only the pull request it answers. For a release pull request, `bot-ship.sh` refuses
+branches without a bot prefix (exit 3), so after the owner's explicit yes and a fresh section 6
+check, record the approval with `gh pr comment` and merge with `gh pr merge --match-head-commit
+<full-sha>` using AGENTS.md's merge method. `release-please` rewrites the branch after every merge
+to `main`, so pinning the head prevents merging a commit nobody checked; read the full 40-character
+SHA with `gh pr view <n> --json headRefOid --jq .headRefOid` (the flag rejects short SHAs) and
+confirm it starts with the 7-character head from `bot-pr-status.py`. If the head moved or the merge
+fails because it no longer matches, repeat the section 6 check and ask the owner again if the
+release's contents changed.
 
 ## 8. Clean up
 
