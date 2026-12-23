@@ -87,9 +87,10 @@ posts it on the issue and puts the owner's mention in front of it itself; anythi
 more to read on the phone.
 
 If part of the issue needs deep reasoning (hard debugging, security, migrations, architecture),
-give that part to an Antigravity worker on `--model gemini-4-neon --effort high`, falling back to
-Codex on a usage limit (section 4) or to a Claude worker (`--model opus --effort high`) only after
-`gemini-4-neon` fell short on it. If the whole issue needs the owner's decisions, don't start it:
+give that part to a Claude worker (`--agent claude --model claude-sonnet-5-6 --effort medium`, or
+`--model claude-opus-5-6 --effort medium` only for the hardest work), saying so when you launch it,
+with Codex as the reserve on a usage limit (section 4). If the whole issue needs the owner's
+decisions, don't start it:
 tell the owner in your Home Chat (section 6) why, swap whatever `bot*` label the issue has for
 `bot:blocked`, and once they answer, leave `bot:blocked` as section 3 says.
 
@@ -111,17 +112,20 @@ what `worktree create` returned (`orca agent launch --worktree id:<returned id> 
 ...`, or `orca orchestration worker-start --worktree id:<returned id> ...`), for anything beyond a
 few lines. Never `worker-start --worktree new-child`: it makes a workspace of its own under a
 generated name, on a branch named after the owner (`fonchaves/<name>`), which hides that the work is
-a bot's and stays behind after the change. The worker is Antigravity (`--agent antigravity`), whose
-quota is about twenty times Claude's, always with a model, since `--effort` does nothing without
-one: `--model gemini-4-hydrogen` by default, and `--model gemini-4-neon --effort high` for what
-AGENTS.md or Pilho would call critical (authentication, security, migrations and data, credits,
-prompts and evals) or a task Hydrogen fell short on. A Claude worker (`--agent claude --model sonnet`,
-or `opus` with high effort) only after a `gemini-4-neon` worker fell short on that task, and you say
-so in your report. Codex is the reserve: if a worker hits a usage limit, wait when it resets within
-minutes; otherwise (both Gemini models share one quota) relaunch right away on `--agent codex
+a bot's and stays behind after the change. Default to Antigravity (`--agent antigravity
+--model gemini-helium`), which has the largest quota. Always pass a full model ID: `--effort` does
+nothing without one, and aliases move to new models without notice. Critical work (what AGENTS.md
+or Pilho would call critical: authentication and access, security, migrations and data, credits,
+prompts and their evals) and any task a Helium worker fell short on go straight to Claude:
+`--agent claude --model claude-sonnet-5-6 --effort medium`, or `--model claude-opus-5-6 --effort
+medium` only for the hardest work (architecture, a bug Sonnet could not solve). Say so when you
+launch a Claude worker. Codex is the reserve: if a worker hits a usage limit, wait when it resets
+within minutes; otherwise (all Gemini models share one quota) relaunch right away on `--agent codex
 --model gpt-6.2-sol` with the task's effort (`--effort xhigh` where that effort is `high`; never
 `gpt-6.3-astra` unless the owner asks, ~4x Sol's price) and say so in your report. If Codex is out
-of quota too, wait for the first reset and tell the owner. Review the worker's result (its diff and
+of quota too, wait for the first reset and tell the owner. A Gemini worker's diff on critical work
+gets a Claude review before the pull request is marked ready; Pilho Reviewer's review counts.
+Review the worker's result (its diff and
 the checks' outcome, not the whole code again) before anything is pushed. A report a worker writes
 to a file stays in its agent's own folders on the server, outside the repository, and is lost with
 the session: carry what later steps need into the issue, a follow-up issue or the pull request.
@@ -131,6 +135,14 @@ Every worker task carries the lifecycle rules—overriding Orca's built-in orche
 fix what fails or is asked, then report" and "send follow-ups on that work to it and never start a
 second worker for the same work")—and the test rules (workers optimize for green checks otherwise):
 
+- **Follow-through checklist** (workers pass tests and still miss these, so list them in every task
+  and check them in the diff before pushing):
+  1. Docs and decision records the change contradicts (`docs/`, records `AGENTS.md` requires).
+  2. User-facing and legal copy, in every locale.
+  3. Startup, bootstrap and seed paths that would undo the new behaviour.
+  4. Deployment config (compose services, env vars, volumes) for every service that runs the new
+     code.
+  5. The release note, when the project requires one.
 - **Stop at the deliverable**: the worker commits its work (pushing, opening the pull request or
   answering review threads only when its task says so), writes `.orca/progress.md`, reports
   (`worker_done`) and exits. No watching CI or reviews (no `gh pr checks --watch`, `sleep` loops,
@@ -197,9 +209,10 @@ A worker fixing a round's findings doesn't know these rules unless its task says
 every such task: the round number, which findings to fix and which to leave for a follow-up issue
 (you open those), that it answers and resolves every thread, and section 4's rules (weakening a test
 to pass a check is a new finding, not a fix; an out-of-scope bug goes to a follow-up issue with its
-reproducing test). Without them a worker fixes every finding, round after round. Launch a **fresh**
-Antigravity worker (`gemini-4-hydrogen`, unless the finding touches a critical path; same section 4
-Codex fallback on a usage limit) in the same worktree for every review round, failed check or
+reproducing test). Without them a worker fixes every finding, round after round. Launch a **fresh** worker following section 4's routing (`--agent antigravity --model gemini-helium`
+by default, or Claude with `--model claude-sonnet-5-6 --effort medium` — `--model claude-opus-5-6
+--effort medium` only for the hardest work — when the finding touches a critical path or Helium fell
+short; same section 4 Codex fallback on a usage limit) in the same worktree for every review round, failed check or
 usage-limit retry—never a follow-up to the finished worker: a long session rereads its whole context
 every turn; a fresh one starts from `.orca/progress.md`. Give that round's goal, say "read
 `.orca/progress.md` first", and leave out what the file already holds.

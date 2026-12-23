@@ -141,7 +141,7 @@ repository. Omit `--workspace` because it conflicts with `--bot`.
 orca-ide automations trigger-options --bot "$bot" --json
 orca-ide automations create --bot "$bot" --name "$name" \
   --on 'webhook.call where="body.schemaVersion = 2" where="body.app.repo = <owner/repo>" pick=body.batchId,body.app,body.reporter.userId' \
-  --agent antigravity --model gemini-4-hydrogen --runs-in new --results-to chat --prompt "$prompt"
+  --agent codex --model gpt-6-luna --effort low --runs-in new --results-to chat --prompt "$prompt"
 ```
 
 To retarget an existing automation, use `orca-ide automations edit <id> --on 'webhook.call ...'` with the full trigger above. This preserves the hook ID and key generation, so the URL stays the same.
