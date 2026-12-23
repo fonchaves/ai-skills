@@ -302,8 +302,13 @@ bot-ship.sh --repo <owner/repo> --pr <n> --branch <bot/issue-slug> \
 
 A yes covers only the pull request it answers. For a release pull request, `bot-ship.sh` refuses
 branches without a bot prefix (exit 3), so after the owner's explicit yes and a fresh section 6
-check, record the approval with `gh pr comment` and merge with `gh pr merge` using AGENTS.md's
-merge method.
+check, record the approval with `gh pr comment` and merge with `gh pr merge --match-head-commit
+<full-sha>` using AGENTS.md's merge method. `release-please` rewrites the branch after every merge
+to `main`, so pinning the head prevents merging a commit nobody checked; read the full 40-character
+SHA with `gh pr view <n> --json headRefOid --jq .headRefOid` (the flag rejects short SHAs) and
+confirm it starts with the 7-character head from `bot-pr-status.py`. If the head moved or the merge
+fails because it no longer matches, repeat the section 6 check and ask the owner again if the
+release's contents changed.
 
 ## 8. Clean up
 
