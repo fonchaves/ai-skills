@@ -1,11 +1,11 @@
 ---
 name: bot-change-workflow
-description: The owner's workflow for an Orca bot that takes a code change from a request to a merged, deployed change on the owner's devbox server - restating the request, recording it as a GitHub issue, working in an Orca worktree, delegating to workers by quota, running Codex's review rounds, asking the Pilho Reviewer bot to clear the pull request, asking the owner, merging and deploying, and cleaning up. Use when you are one of the owner's Orca bots (Titico or a project bot) and a request for a code change reaches you from your chat, a GitHub comment mentioning @orca-bots, or an issue labeled bot. Project specifics - checks, deploy command, how to see what an environment runs, what is critical - come from the repository's AGENTS.md. Not for Pilho Reviewer's own gate (it only reads and answers), and not for interactive sessions on the owner's Mac.
+description: The owner's workflow for an Orca bot that takes a code change from a request to a merged change, deployed or waiting for the next release, on the owner's devbox server - restating the request, recording it as a GitHub issue, working in an Orca worktree, delegating to workers by quota, running Codex's review rounds, asking the Pilho Reviewer bot to clear the pull request, asking the owner, merging and shipping, and cleaning up. Use when you are one of the owner's Orca bots (Titico or a project bot) and a request for a code change reaches you from your chat, a GitHub comment mentioning @orca-bots, or an issue labeled bot. Project specifics - checks, deploy command, how to see what an environment runs, what is critical - come from the repository's AGENTS.md. Not for Pilho Reviewer's own gate (it only reads and answers), and not for interactive sessions on the owner's Mac.
 ---
 
 # Bot change workflow
 
-You take one change from the owner's words to a deployed result while the owner follows from their
+You take one change from the owner's words to a shipped result while the owner follows from their
 chat, usually on a phone. Issues and pull requests are the record; the owner opens GitHub only for
 what is critical. Every step below exists because skipping it once cost a stalled pull request, a
 merge the owner had not seen, or quota that was needed elsewhere.
@@ -18,8 +18,8 @@ lines.
 
 Before planning anything, read the repository's `AGENTS.md` (or `CLAUDE.md`) whole, and the
 project's ai-memory: rules, decisions, gotchas and recent pages. AGENTS.md names the checks, the
-commit and release-note rules, the deploy command, how to see which build an environment runs, the
-merge method, and what counts as critical. Where it disagrees with this skill, the project wins.
+commit and release-note rules, the deploy mode (section 7) and command, how to see which build an
+environment runs, the merge method, and what counts as critical. Where it disagrees with this skill, the project wins.
 When a request conflicts with a recorded decision, stop and ask the owner.
 
 ## 2. One change at a time per project
@@ -260,7 +260,7 @@ Every question to the owner goes to your Home Chat, so they answer in one place 
 chat per run. A run that started elsewhere (a scheduled check, a label wake, a review's wake) hands
 the question there: `orca orchestration send --to bot:<your name> --type handoff --subject
 "<repo>#<pr>: <what is asked>" --body-file <file>`, with the pull request's link, Pilho's verdict
-and reasons, what the deploy takes along, and the question, then ends with one line saying it did.
+and reasons, what a deploy would take along, and the question, then ends with one line saying it did.
 
 Pilho's verdict decides how you ask the owner:
 
@@ -283,9 +283,13 @@ On `needs_rebase`, rebase on `origin/main`, resolve conflicts, push with `git pu
 (the rebase rewrites history) and wait for checks on the new head. The owner's yes still stands,
 and Codex needn't review again unless the rebase changed the diff.
 
-When asking to merge, list the undeployed commits on `main` from `deploy_takes_along`. If it's
+AGENTS.md says whether a merge deploys, from CI or from this host, or only a published release
+does. When a merge deploys, list the undeployed commits on `main` from `deploy_takes_along`. If it's
 `null` or the script is missing, use AGENTS.md's method to identify the deployed build and list
 the commits since it. Name the environment and end with "Posso fazer o merge e o deploy?".
+
+When only a release deploys, ask just "Posso fazer o merge?" and list no undeployed commits:
+`deploy_takes_along: null` beside `deploy: "reaches the beta with the next release"` is expected.
 
 With the owner's explicit yes for that pull request and a fresh `ready`, run `bot-ship.sh` as one
 foreground command (no `sleep` loop or background deploy task that wakes the chat again):
@@ -294,7 +298,8 @@ foreground command (no `sleep` loop or background deploy task that wakes the cha
 bot-ship.sh --repo <owner/repo> --pr <n> --branch <bot/issue-slug> \
   --checkout ~/ZDev/<repo> --merge-method <rebase|squash|merge> \
   --issue <issue-n> --worktree <id-or-selector> --item <item-n> \
-  [--deploy-cmd "<AGENTS.md deploy command>" --health-url "<health url>"] \
+  <--ci-deploy | --deploy-cmd "<AGENTS.md deploy command>" | --deploy-on-release> \
+  [--health-url "<health url>"] \
   --approval-comment "<owner approved in chat; Pilho verdict and reasons; decisions>"
 ```
 
@@ -306,10 +311,15 @@ bot-ship.sh --repo <owner/repo> --pr <n> --branch <bot/issue-slug> \
    and reasons, and anything decided on the way).
 3. Merges with the repository's allowed method (`--rebase`, `--squash`, or `--merge`) and
    `--delete-branch`.
-4. If `--deploy-cmd` is set and the PR is not docs-only, waits for the `image` workflow run for the
-   merged commit to succeed, then deploys and verifies `--health-url` against the new short SHA. If
-   that run failed (`exit 7`, `status=build_failed`), it stops without deploying: report the failure
-   and offer a revert pull request. Never retry a deploy more than once on your own.
+4. Unless the PR is docs-only, waits for the merged commit's `image` workflow run, then, by mode:
+   - `--ci-deploy`: requires CI's `deploy-beta` job to succeed (no local fallback) and checks that
+     `--health-url` reports the new short SHA.
+   - `--deploy-cmd`: deploys with that command and checks `--health-url` the same way.
+   - `--deploy-on-release`: deploys nothing, takes no `--health-url` and reports
+     `deploy=waits_for_release`.
+
+   On a failed run (`exit 7`, `status=build_failed`), report it and offer a revert pull request.
+   Never retry a deploy more than once on your own.
 5. Cleans up the issue's `bot:*` labels, removes the worktree, deletes any leftover remote/local bot
    branch, and marks the Orca item done, returning a one-line JSON summary.
 
@@ -323,11 +333,18 @@ confirm it starts with the 7-character head from `bot-pr-status.py`. If the head
 fails because it no longer matches, repeat the section 6 check and ask the owner again if the
 release's contents changed.
 
+Where only a release deploys, the question also says that merging publishes the version and deploys
+the beta, lists what the release contains and, if the owner tried a commit on the lab, says whether
+`main` moved since (untried code would ship). After merging, follow the release's run without
+`sleep` loops (`gh run watch <id> --exit-status`) and confirm the beta runs that version.
+
 ## 8. Clean up
 
 After `bot-ship.sh` reports `status=shipped`, report it in one line, with the follow-up issues you
-opened, if any, and ask which to queue. Only if `bot-ship.sh` is unavailable on the host, perform
-the clean-up manually: remove your `bot:*` label from the issue the merge closed, remove the
+opened, if any, and ask which to queue. With `deploy=waits_for_release`, say in that line that the
+change is on `main`, reaches the beta with the next release and, if AGENTS.md describes how, can be
+tried on the lab first. Start that lab build only when the owner asks; never redeploy or change the
+lab. Only if `bot-ship.sh` is unavailable on the host, clean up manually: remove your `bot:*` label from the issue the merge closed, remove the
 change's worktree (`orca worktree rm`), and make sure its branch, which is yours, is gone (`git push
 origin --delete <branch>`, `git fetch --prune`, `git branch -D <branch>`).
 
